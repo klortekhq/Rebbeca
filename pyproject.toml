@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "klortek-rebbeca"
-version = "0.2.0"
-description = "Self-hosted engineering memory core (SQLite WAL + FTS5), deterministic objective queue, verification engine, and loopback status dashboard."
+version = "0.3.0"
+description = "Unified self-hosted Rebbeca platform: SQLite WAL + FTS5 cognitive memory, AST/SQLite optimizer, assurance, research catalog, offline migration, and loopback status API."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.11"
 authors = [
   {name = "KLORTEK HQ"}
 ]
-keywords = ["rebbeca", "klortek", "sqlite", "fts5", "memory", "verification", "self-hosted"]
+keywords = ["rebbeca", "klortek", "sqlite", "fts5", "optimizer", "verification", "self-hosted"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
@@ -31,10 +31,10 @@ dependencies = []
 rebbeca = "rebbeca.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/klortekhq/rebbeca"
-Repository = "https://github.com/klortekhq/rebbeca"
-Issues = "https://github.com/klortekhq/rebbeca/issues"
-Releases = "https://github.com/klortekhq/rebbeca/releases"
+Homepage = "https://github.com/klortekhq/Rebbeca"
+Repository = "https://github.com/klortekhq/Rebbeca"
+Issues = "https://github.com/klortekhq/Rebbeca/issues"
+Releases = "https://github.com/klortekhq/Rebbeca/releases"
 Funding = "https://buymeacoffee.com/klortekhq"
 
 [tool.setuptools.packages.find]

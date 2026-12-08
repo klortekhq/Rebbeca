@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="KLORTEK Rebbeca mark">
+  <defs>
+    <linearGradient id="rebBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="100%" stop-color="#172542"/>
+    </linearGradient>
+    <linearGradient id="rebAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="55%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#rebBg)" stroke="#334155" stroke-width="2"/>
+  <polygon points="64,16 104,39 104,89 64,112 24,89 24,39" fill="none" stroke="url(#rebAccent)" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M44 90 V38 H69 C80 38 87 44 87 54 C87 62 81 68 72 69 L88 90 H74 L60 70 H54 V90 Z M54 48 V61 H68 C73 61 76 58 76 54.5 C76 51 73 48 68 48 Z" fill="#f8fafc"/>
+  <circle cx="64" cy="16" r="4.5" fill="#38bdf8"/>
+  <circle cx="104" cy="89" r="4.5" fill="#2dd4bf"/>
+  <circle cx="24" cy="89" r="4.5" fill="#818cf8"/>
+</svg>

@@ -1,4 +1,4 @@
-"""Local installation and deterministic verification commands."""
+"""KLORTEK Rebbeca CLI: memory core, verification, optimizer, assurance, research & loopback dashboard."""
 import argparse
 from contextlib import closing
 import json
@@ -7,8 +7,13 @@ from pathlib import Path
 import re
 import stat
 
+from .assurance import AssuranceEngine
 from .cognitive_core import CognitiveCore
+from .extensions import build_default_registry
 from .objectives import init_queue, list_recent, run_next, submit
+from .optimizer import analyze_directory
+from .research import ResearchCatalog
+from .scheduler import PortableScheduler
 from .status_page import render
 from .status_server import serve
 from .verification import verify_json
@@ -40,7 +45,7 @@ def project_id(value):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="REBBECA local verification")
+    parser = argparse.ArgumentParser(description="KLORTEK Rebbeca CLI")
     parser.add_argument("--data-dir", required=True)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("health")
@@ -61,6 +66,25 @@ def main():
     live = commands.add_parser("serve-status")
     live.add_argument("--lang", choices=("es", "en"), default="es")
     live.add_argument("--port", type=int, default=8765)
+
+    # Integrated unified subsystem commands
+    opt = commands.add_parser("analyze")
+    opt.add_argument("target_dir", type=Path)
+    commands.add_parser("extensions")
+    a_rec = commands.add_parser("assurance-record")
+    a_rec.add_argument("target_id")
+    a_rec.add_argument("source_url")
+    a_rec.add_argument("notes")
+    a_rec.add_argument("fixture_sha256")
+    commands.add_parser("assurance-list")
+    r_cat = commands.add_parser("research-catalog")
+    r_cat.add_argument("name")
+    r_cat.add_argument("source_type")
+    r_cat.add_argument("license_type")
+    r_cat.add_argument("purpose")
+    commands.add_parser("research-list")
+    commands.add_parser("scheduler-list")
+
     args = parser.parse_args()
     os.umask(0o077)
     try:
@@ -68,8 +92,7 @@ def main():
         with closing(CognitiveCore(directory / "state.sqlite3")) as core:
             init_queue(core)
             if args.command == "health":
-                result = {"status": core.db.execute("PRAGMA quick_check").fetchone()[0],
-                          "mode": "local"}
+                result = {"status": core.db.execute("PRAGMA quick_check").fetchone()[0], "mode": "local"}
             elif args.command == "register":
                 workspace = directory / "projects" / args.project
                 if workspace.resolve() != workspace:
@@ -87,6 +110,25 @@ def main():
                 result = run_next(core, directory)
             elif args.command == "objectives":
                 result = list_recent(core)
+            elif args.command == "analyze":
+                tdir = args.target_dir.resolve()
+                if not tdir.is_dir():
+                    raise ValueError("Target directory must exist.")
+                result = analyze_directory(tdir)
+            elif args.command == "extensions":
+                result = build_default_registry().snapshot()
+            elif args.command == "assurance-record":
+                eng = AssuranceEngine(directory / "assurance-observations.json")
+                result = eng.record_observation(args.target_id, args.source_url, args.notes, args.fixture_sha256)
+            elif args.command == "assurance-list":
+                result = AssuranceEngine(directory / "assurance-observations.json").list_observations()
+            elif args.command == "research-catalog":
+                cat = ResearchCatalog(directory / "research-catalog.json")
+                result = cat.catalog_source(args.name, args.source_type, args.license_type, args.purpose)
+            elif args.command == "research-list":
+                result = ResearchCatalog(directory / "research-catalog.json").load()
+            elif args.command == "scheduler-list":
+                result = PortableScheduler(directory / "scheduler.sqlite3").list_jobs()
             elif args.command == "serve-status":
                 if not 0 <= args.port <= 65535:
                     raise ValueError("Invalid port.")
@@ -95,9 +137,9 @@ def main():
             elif args.command == "status-html":
                 print(render(core, args.lang))
                 return
-        print(json.dumps(result, sort_keys=True))
+        print(json.dumps(result, sort_keys=True, ensure_ascii=False))
     except (ValueError, OSError) as exc:
-        parser.exit(2, f"{exc.__class__.__name__}: {exc}\n")
+        parser.exit(2, f"{exc.__class__.__name__}: {exc}" + chr(10))
 
 
 if __name__ == "__main__":

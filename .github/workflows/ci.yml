@@ -1,4 +1,4 @@
-name: REBBECA Portable CI
+name: Rebbeca Unified CI
 on: [push, pull_request]
 jobs:
   test:

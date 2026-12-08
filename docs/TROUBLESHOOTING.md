@@ -2,7 +2,7 @@
 
 | Error message / Symptom | Exact Cause | Resolution |
 | --- | --- | --- |
-| `ValueError: Use a dedicated data directory outside the source tree.` | `--data-dir` points inside the cloned/installed REBBECA directory. | Choose an external path such as `/var/lib/rebbeca/data` or a temp dir (`mktemp -d`). |
+| `ValueError: Use a dedicated data directory outside the source tree.` | `--data-dir` points inside the cloned/installed Rebbeca directory. | Choose an external path such as `/var/lib/rebbeca/data` or a temp dir (`mktemp -d`). |
 | `ValueError: The data directory must belong to this user and have mode 0700.` | Directory permissions are broader (e.g., `0755`) or owned by a different UID. | Run `chmod 0700 <DATA_DIR>` and verify ownership matches the process user (`chown`). |
 | `ValueError: The data directory contains an unsafe database file.` | `state.sqlite3` (or `-wal`/`-shm`/`-journal`) is a symlink, hardlink (`nlink > 1`), or wrong UID. | Remove symlinks/extra hardlinks and keep a single regular SQLite file owned by the operator UID. |
 | `ValueError: operator.token must be a regular file owned by the operator with mode 0600.` | `operator.token` missing or readable by group/others (`0644`). | Recreate with `(umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > "$DATA/operator.token")`. |

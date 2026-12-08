@@ -1,4 +1,4 @@
-"""Install REBBECA into a clean application directory without network access."""
+"""Install Rebbeca into a clean application directory without network access."""
 import argparse
 from pathlib import Path
 import shutil
@@ -16,6 +16,8 @@ FILES = (
     "CONTRIBUTING.md",
     "SECURITY.md",
     "pyproject.toml",
+    "assets/rebbeca-logo.svg",
+    "assets/rebbeca-mark.svg",
     "docs/GETTING_STARTED.md",
     "docs/GUIA_INICIO.md",
     "docs/CLI_AND_API.md",
@@ -26,8 +28,15 @@ FILES = (
     "examples/sample_settings.json",
     "rebbeca/__init__.py",
     "rebbeca/__main__.py",
+    "rebbeca/assurance.py",
     "rebbeca/cognitive_core.py",
+    "rebbeca/extensions.py",
+    "rebbeca/identity.py",
+    "rebbeca/migration.py",
     "rebbeca/objectives.py",
+    "rebbeca/optimizer.py",
+    "rebbeca/research.py",
+    "rebbeca/scheduler.py",
     "rebbeca/status_page.py",
     "rebbeca/verification.py",
     "rebbeca/status_server.py",
@@ -61,8 +70,6 @@ def main():
             copy = target / rel
             copy.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             shutil.copyfile(item, copy)
-        # Atomic promotion on the same filesystem. Reserve the destination so
-        # two installers cannot both claim it.
         destination.mkdir(mode=0o700)
         try:
             target.replace(destination)

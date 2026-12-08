@@ -6,10 +6,10 @@ from .objectives import list_recent
 
 def render(core, language="es"):
     if language == "es":
-        heading, project, status, empty = "Objetivos de REBBECA", "Proyecto", "Estado", "Aún no hay objetivos."
+        heading, project, status, empty = "Objetivos de Rebbeca", "Proyecto", "Estado", "Aún no hay objetivos."
         states = {"pending": "Pendiente", "verified": "Verificado", "failed": "Fallido"}
     else:
-        heading, project, status, empty = "REBBECA objectives", "Project", "Status", "No objectives yet."
+        heading, project, status, empty = "Rebbeca objectives", "Project", "Status", "No objectives yet."
         states = {"pending": "Pending", "verified": "Verified", "failed": "Failed"}
     rows = "".join(
         f'<tr><td><code>{escape(row["id"])}</code></td><td>{escape(row["project"])}</td>'
