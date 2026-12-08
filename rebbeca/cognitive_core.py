@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""REBBECA Cognitive Core & Experiential Memory.
+"""Rebbeca Cognitive Core & Experiential Memory.
 
 Implements on top of the existing canonical SQLite architecture (NO parallel DB server,
 NO competing scheduler, NO autonomous policy mutation or weight training):

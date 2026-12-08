@@ -22,4 +22,4 @@ Rebbeca enforces strict defense-in-depth by default:
 3. **Crash-safe queue locking (`rebbeca/objectives.py`)**: serializes workers via `fcntl.flock(..., LOCK_EX | LOCK_NB)`.
 4. **Authenticated loopback API (`rebbeca/status_server.py`)**: binds to `127.0.0.1`, validates `Host`, verifies `0600` random `operator.token` via `secrets.compare_digest`, and sends `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and strict CSP headers.
 5. **Memory isolation (`rebbeca/cognitive_core.py`)**: redacts tokens/keys/credentials, rejects injection payloads (`PolicyViolationError`), and prevents unauthorized policy mutation.
-6. **Zero telemetry / zero external billing**: zero network dependency and `$0.00` runtime operation.
+6. **Zero telemetry / zero external billing**: zero network dependency and local-only runtime operation.
