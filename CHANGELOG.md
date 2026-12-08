@@ -3,6 +3,12 @@
 All notable changes to Rebbeca are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-08
+
+### Added
+- Dedicated single-purpose specialized agents alongside the primary general coordinator (`rebbeca.agents.AgentStore`), each with its own SQLite-persisted conversation thread, custom instructions, default workspace, effort preference, and queue permission.
+- Loopback HTTP routes `GET/POST /api/agents` and `GET/POST /api/chat` in `status_server` plus interactive Agents panel in `status_page`.
+
 ## [0.5.0] - 2026-12-08
 
 ### Added

@@ -41,3 +41,5 @@
 - `GET /api/v1/auth/providers` — Provider login and credential readiness.
 - `GET /api/v1/model-selector/policy` — Active model, variant, effort, and quota-pacing policy.
 - `GET /api/v1/model-selector/decide?provider=...&stage=...&attempt=...` — Evaluate selection decision on demand.
+- `GET /api/agents` & `POST /api/agents` — List, create, update, clear thread, or delete specialized agents (`rebbeca.agents.AgentStore`).
+- `GET /api/chat?agent=<id>` & `POST /api/chat` — Read or post messages inside an agent’s isolated thread.
