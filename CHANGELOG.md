@@ -3,6 +3,12 @@
 All notable changes to Rebbeca are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.6.1] - 2026-12-08
+
+### Added
+- Per-agent AI provider routing configuration (`allowed_providers` in `rebbeca.agents.AgentStore` + `/api/agents` + Web UI selector for all, single, or custom subset of providers and optional model override).
+- Safe ephemeral test container guard and cleanup helper (`rebbeca.docker_cleanup`) ensuring temporary test containers are removed while user containers remain untouched.
+
 ## [0.6.0] - 2026-12-08
 
 ### Added

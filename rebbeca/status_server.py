@@ -8,7 +8,7 @@ import secrets
 import stat
 from urllib.parse import parse_qs, urlsplit
 
-from .agents import AgentStore
+from .agents import PROVIDER_CATALOG, AgentStore
 from .model_selector import get_selection_policy_snapshot, select_model_strategy
 from .objectives import list_recent
 from .provider_auth import ProviderAuthManager
@@ -85,7 +85,7 @@ def serve(core, directory, port, language):
             elif route == "/api/v1/auth/providers":
                 self.send_json(200, auth_mgr.status_snapshot())
             elif route == "/api/agents":
-                self.send_json(200, {"agents": agent_store.list_agents()})
+                self.send_json(200, {"agents": agent_store.list_agents(), "available_providers": list(PROVIDER_CATALOG)})
             elif route == "/api/chat":
                 aid = (qs.get("agent") or ["general"])[0]
                 ag = agent_store.get_agent(aid) or agent_store.get_agent("general")

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import sqlite3
@@ -11,6 +12,20 @@ from pathlib import Path
 from typing import Any
 
 VALID_EFFORTS = frozenset({"auto", "low", "medium", "high", "xhigh"})
+VALID_PROVIDERS: tuple[str, ...] = (
+    "codex_cli",
+    "gemini_cli",
+    "gemini_free",
+    "antigravity_cli",
+    "local_fallback",
+)
+PROVIDER_CATALOG: tuple[dict[str, str], ...] = (
+    {"id": "codex_cli", "label": "Codex CLI", "short_label": "Codex", "description": "Isolated Codex CLI execution."},
+    {"id": "gemini_cli", "label": "Gemini CLI (OAuth)", "short_label": "Gemini CLI", "description": "Google OAuth session via Gemini CLI."},
+    {"id": "gemini_free", "label": "Gemini API (Key)", "short_label": "Gemini API", "description": "Google Gemini REST API with configured key."},
+    {"id": "antigravity_cli", "label": "Antigravity Broker", "short_label": "Antigravity", "description": "Local multi-model broker routing."},
+    {"id": "local_fallback", "label": "Local Offline Fallback", "short_label": "Local", "description": "Deterministic local offline fallback."},
+)
 
 DEFAULT_AGENTS: tuple[dict[str, Any], ...] = (
     {
@@ -24,6 +39,8 @@ DEFAULT_AGENTS: tuple[dict[str, Any], ...] = (
         ),
         "default_workspace": "default",
         "effort_preference": "auto",
+        "model_preference": "auto",
+        "allowed_providers": ["all"],
         "auto_enqueue": 1,
         "is_builtin": 1,
     },
@@ -38,6 +55,8 @@ DEFAULT_AGENTS: tuple[dict[str, Any], ...] = (
         ),
         "default_workspace": "default",
         "effort_preference": "high",
+        "model_preference": "auto",
+        "allowed_providers": ["all"],
         "auto_enqueue": 1,
         "is_builtin": 0,
     },
@@ -52,6 +71,8 @@ DEFAULT_AGENTS: tuple[dict[str, Any], ...] = (
         ),
         "default_workspace": "default",
         "effort_preference": "medium",
+        "model_preference": "auto",
+        "allowed_providers": ["all"],
         "auto_enqueue": 0,
         "is_builtin": 0,
     },
@@ -66,6 +87,8 @@ DEFAULT_AGENTS: tuple[dict[str, Any], ...] = (
         ),
         "default_workspace": "default",
         "effort_preference": "medium",
+        "model_preference": "auto",
+        "allowed_providers": ["all"],
         "auto_enqueue": 0,
         "is_builtin": 0,
     },
@@ -74,6 +97,50 @@ DEFAULT_AGENTS: tuple[dict[str, Any], ...] = (
 
 def _slugify(raw: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]+", "-", str(raw or "").strip().lower()).strip("-_")[:40]
+
+
+def normalize_allowed_providers(raw: Any) -> list[str]:
+    """Normalize agent AI provider list into ["all"] or a deduplicated valid list."""
+    if raw is None:
+        return ["all"]
+    if isinstance(raw, str):
+        txt = raw.strip()
+        if not txt:
+            return ["all"]
+        if txt.startswith("["):
+            try:
+                parsed = json.loads(txt)
+                raw_seq = parsed if isinstance(parsed, list) else [txt]
+            except ValueError:
+                raw_seq = txt.split(",")
+        else:
+            raw_seq = txt.split(",")
+    elif isinstance(raw, (list, tuple, set)):
+        raw_seq = list(raw)
+    else:
+        raise ValueError("Invalid provider selection format.")
+    items: list[str] = []
+    for entry in raw_seq:
+        pid = str(entry or "").strip().lower()
+        if not pid:
+            continue
+        if pid in ("all", "auto", "*"):
+            return ["all"]
+        if pid not in VALID_PROVIDERS:
+            raise ValueError(f"Invalid AI provider: {pid}")
+        if pid not in items:
+            items.append(pid)
+    if not items or len(items) == len(VALID_PROVIDERS):
+        return ["all"]
+    return items
+
+
+def resolve_provider_chain(agent: dict[str, Any] | None) -> tuple[str, ...] | None:
+    """Return explicit provider chain tuple for routing, or None for automatic all-provider mode."""
+    allowed = normalize_allowed_providers((agent or {}).get("allowed_providers"))
+    if not allowed or allowed == ["all"]:
+        return None
+    return tuple(allowed)
 
 
 class AgentStore:
@@ -105,6 +172,8 @@ class AgentStore:
                     system_prompt TEXT NOT NULL,
                     default_workspace TEXT NOT NULL DEFAULT 'default',
                     effort_preference TEXT NOT NULL DEFAULT 'auto',
+                    model_preference TEXT NOT NULL DEFAULT 'auto',
+                    allowed_providers TEXT NOT NULL DEFAULT '["all"]',
                     auto_enqueue INTEGER NOT NULL DEFAULT 1,
                     is_builtin INTEGER NOT NULL DEFAULT 0,
                     created_at INTEGER NOT NULL,
@@ -121,18 +190,24 @@ class AgentStore:
                 CREATE INDEX IF NOT EXISTS idx_ag_msg ON agent_messages(agent_id, created_at DESC);
                 """
             )
+            ag_cols = {r[1] for r in conn.execute("PRAGMA table_info(agents)").fetchall()}
+            if "model_preference" not in ag_cols:
+                conn.execute("ALTER TABLE agents ADD COLUMN model_preference TEXT NOT NULL DEFAULT 'auto'")
+            if "allowed_providers" not in ag_cols:
+                conn.execute("""ALTER TABLE agents ADD COLUMN allowed_providers TEXT NOT NULL DEFAULT '["all"]'""")
             now = int(time.time())
             for ag in DEFAULT_AGENTS:
                 conn.execute(
                     """
                     INSERT OR IGNORE INTO agents
                     (id, name, role, icon, system_prompt, default_workspace,
-                     effort_preference, auto_enqueue, is_builtin, created_at, updated_at)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                     effort_preference, model_preference, allowed_providers, auto_enqueue, is_builtin, created_at, updated_at)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
                     """,
                     (
                         ag["id"], ag["name"], ag["role"], ag["icon"], ag["system_prompt"],
-                        ag["default_workspace"], ag["effort_preference"], ag["auto_enqueue"],
+                        ag["default_workspace"], ag["effort_preference"], ag["model_preference"],
+                        json.dumps(ag["allowed_providers"]), ag["auto_enqueue"],
                         ag["is_builtin"], now, now,
                     ),
                 )
@@ -144,6 +219,13 @@ class AgentStore:
     @staticmethod
     def _row_dict(row: sqlite3.Row) -> dict[str, Any]:
         d = dict(row)
+        try:
+            allowed = normalize_allowed_providers(d.get("allowed_providers"))
+        except ValueError:
+            allowed = ["all"]
+        d["allowed_providers"] = allowed
+        d["provider_mode"] = "all" if allowed == ["all"] else ("single" if len(allowed) == 1 else "custom")
+        d["model_preference"] = str(d.get("model_preference") or "auto")
         d["auto_enqueue"] = bool(d.get("auto_enqueue", 1))
         d["is_builtin"] = bool(d.get("is_builtin", 0))
         d["message_count"] = int(d.get("message_count") or 0)
@@ -193,6 +275,8 @@ class AgentStore:
         effort = str(body.get("effort_preference") or "auto").strip().lower()
         if effort not in VALID_EFFORTS:
             raise ValueError("Invalid effort preference.")
+        model = str(body.get("model_preference") or "auto").strip()[:80] or "auto"
+        allowed = normalize_allowed_providers(body.get("allowed_providers"))
         aid = _slugify(str(body.get("id") or "") or name)
         if not aid or aid == "general":
             aid = f"agent-{uuid.uuid4().hex[:6]}"
@@ -208,10 +292,10 @@ class AgentStore:
                 """
                 INSERT INTO agents
                 (id, name, role, icon, system_prompt, default_workspace,
-                 effort_preference, auto_enqueue, is_builtin, created_at, updated_at)
-                VALUES (?,?,?,?,?,?,?,?,0,?,?)
+                 effort_preference, model_preference, allowed_providers, auto_enqueue, is_builtin, created_at, updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,0,?,?)
                 """,
-                (aid, name, role, icon, system_prompt, ws, effort, auto_enqueue, now, now),
+                (aid, name, role, icon, system_prompt, ws, effort, model, json.dumps(allowed), auto_enqueue, now, now),
             )
         finally:
             conn.close()
@@ -234,6 +318,9 @@ class AgentStore:
         effort = str(body.get("effort_preference") or cur["effort_preference"]).strip().lower()
         if effort not in VALID_EFFORTS:
             raise ValueError("Invalid effort preference.")
+        model = str(body.get("model_preference") or cur.get("model_preference") or "auto").strip()[:80] or "auto"
+        raw_allowed = body["allowed_providers"] if "allowed_providers" in body else cur.get("allowed_providers", ["all"])
+        allowed = normalize_allowed_providers(raw_allowed)
         icon = re.sub(r"[^a-zA-Z0-9]", "", str(body.get("icon") or cur["icon"])).upper()[:2] or cur["icon"]
         ws = re.sub(r"[^a-zA-Z0-9_-]", "", str(body.get("default_workspace") or cur["default_workspace"]))[:48] or cur["default_workspace"]
         auto_enqueue = 1 if bool(body.get("auto_enqueue", cur["auto_enqueue"])) else 0
@@ -244,10 +331,10 @@ class AgentStore:
                 """
                 UPDATE agents
                 SET name=?, role=?, icon=?, system_prompt=?, default_workspace=?,
-                    effort_preference=?, auto_enqueue=?, updated_at=?
+                    effort_preference=?, model_preference=?, allowed_providers=?, auto_enqueue=?, updated_at=?
                 WHERE id=?
                 """,
-                (name, role, icon, prompt, ws, effort, auto_enqueue, now, aid),
+                (name, role, icon, prompt, ws, effort, model, json.dumps(allowed), auto_enqueue, now, aid),
             )
         finally:
             conn.close()

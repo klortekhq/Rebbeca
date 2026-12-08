@@ -31,6 +31,7 @@ FILES = (
     "rebbeca/agents.py",
     "rebbeca/assurance.py",
     "rebbeca/cognitive_core.py",
+    "rebbeca/docker_cleanup.py",
     "rebbeca/extensions.py",
     "rebbeca/identity.py",
     "rebbeca/migration.py",
