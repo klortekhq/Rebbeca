@@ -14,11 +14,12 @@
 
 ---
 
-**Rebbeca** (`v0.4.0`) consolidates the KLØRTEK cognitive core, deterministic verification queue, AST/SQLite continuous optimizer, typed extension contracts, assurance ledger, offline research/migration tools, recurring scheduler, and loopback HTTP status dashboard into a **single zero-dependency repository**.
+**Rebbeca** (`v0.5.0`) consolidates the KLØRTEK cognitive core, deterministic verification queue, AST/SQLite continuous optimizer, typed extension contracts, assurance ledger, offline research/migration tools, recurring scheduler, and loopback HTTP status dashboard into a **single zero-dependency repository**.
 
 It runs completely offline with **zero cloud accounts, zero telemetry, and zero third-party packages**.
 
 
+- **Autonomous Model, Variant & Reasoning Effort Selection (`rebbeca.model_selector`):** Dynamically picks model family, variant (`economy`/`balanced`/`flagship`), and internal reasoning effort (`low`..`max` / Gemini `thinkingBudget`) by stage, complexity, retry/RCA escalation, and quota headroom.
 - **Web UI Provider Logins (`serve-status`):** Configure provider API keys or trigger browser OAuth/device-code logins directly from the loopback Web UI (`rebbeca.provider_auth`) without CLI interaction.
 
 ---
@@ -92,6 +93,7 @@ curl -sS -u "operator:$(cat "$DATA/operator.token")" http://127.0.0.1:8765/api/v
 | `rebbeca.research` | Reference provenance catalog & `0444` read-only quarantine |
 | `rebbeca.migration` | Offline Base64/JSON-to-SQLite migration preserving SHA-256 integrity |
 | `rebbeca.scheduler` | SQLite-backed deterministic interval scheduler |
+| `rebbeca.model_selector` | Autonomous dynamic model, variant, internal reasoning effort & quota-pacing selector |
 | `rebbeca.status_page` / `status_server` | Accessible HTML5 generator & authenticated `127.0.0.1` HTTP API |
 
 ---

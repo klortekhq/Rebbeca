@@ -1,6 +1,7 @@
 """Self-contained view of the local objective queue and browser-based provider logins."""
 from html import escape
 
+from .model_selector import get_selection_policy_snapshot
 from .objectives import list_recent
 
 APP_JS = r"""(function(){
@@ -71,10 +72,12 @@ def render(core, language="es", csrf_token=""):
     if language == "es":
         heading, project, status, empty = "Objetivos de Rebbeca", "Proyecto", "Estado", "Aún no hay objetivos."
         auth_heading = "Proveedores y credenciales (sin CLI)"
+        ms_heading = "Selección autónoma de modelo, variante y esfuerzo"
         states = {"pending": "Pendiente", "verified": "Verificado", "failed": "Fallido"}
     else:
         heading, project, status, empty = "Rebbeca objectives", "Project", "Status", "No objectives yet."
         auth_heading = "Provider Logins & Credentials (Web UI)"
+        ms_heading = "Autonomous Model, Variant & Effort Selection"
         states = {"pending": "Pending", "verified": "Verified", "failed": "Failed"}
     rows = "".join(
         f'<tr><td><code>{escape(row["id"])}</code></td><td>{escape(row["project"])}</td>'
@@ -87,6 +90,19 @@ def render(core, language="es", csrf_token=""):
     csrf_meta = f'<meta name="csrf-token" content="{escape(csrf_token)}">\n' if csrf_token else ""
     auth_block = f'<section aria-label="{auth_heading}"><h2>{auth_heading}</h2><div id="auth-cards" class="grid"></div></section>\n' if csrf_token else ""
     script_tag = '<script src="/app.js" defer></script>\n' if csrf_token else ""
+    pol = get_selection_policy_snapshot()
+    band_cards = "".join(
+        f'<div class="card"><div class="row-top"><strong>{escape(b)}</strong>'
+        f'<span class="badge ok">{escape(info["variant"])} / {escape(info["effort"])}</span></div>'
+        f'<div class="flow">Score {escape(info["score_range"])}</div></div>'
+        for b, info in pol["bands"].items()
+    )
+    ms_block = (
+        f'<section aria-label="{ms_heading}"><h2>{ms_heading}</h2>'
+        f'<p>Codex: <strong>{pol["codex_models_count"]}</strong> · '
+        f'Antigravity: <strong>{pol["antigravity_models_count"]}</strong></p>'
+        f'<div class="grid">{band_cards}</div></section>\n'
+    )
     return f"""<!doctype html>
 <html lang="{language}">
 <meta charset="utf-8">
@@ -108,6 +124,6 @@ form {{ display: flex; gap: .4rem; flex-wrap: wrap }}
 input {{ flex: 1 1 120px; min-width: 0; padding: .35rem .5rem }}
 button {{ padding: .35rem .65rem; cursor: pointer }}
 </style>
-<main><h1>{heading}</h1>{content}{auth_block}</main>
+<main><h1>{heading}</h1>{content}{ms_block}{auth_block}</main>
 {script_tag}</html>
 """

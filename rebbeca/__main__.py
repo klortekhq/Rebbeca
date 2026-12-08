@@ -10,6 +10,7 @@ import stat
 from .assurance import AssuranceEngine
 from .cognitive_core import CognitiveCore
 from .extensions import build_default_registry
+from .model_selector import get_selection_policy_snapshot, select_model_strategy
 from .objectives import init_queue, list_recent, run_next, submit
 from .optimizer import analyze_directory
 from .research import ResearchCatalog
@@ -84,6 +85,20 @@ def main():
     r_cat.add_argument("purpose")
     commands.add_parser("research-list")
     commands.add_parser("scheduler-list")
+    sel_m = commands.add_parser("select-model")
+    sel_m.add_argument("--provider", default="codex_cli")
+    sel_m.add_argument("--stage", default="STAGED_IMPLEMENTATION")
+    sel_m.add_argument("--tier", default="")
+    sel_m.add_argument("--title", default="")
+    sel_m.add_argument("--prompt", default="")
+    sel_m.add_argument("--attempt", type=int, default=1)
+    sel_m.add_argument("--prior-error", default="")
+    sel_m.add_argument("--rca-category", default="")
+    sel_m.add_argument("--headroom", type=float, default=1.0)
+    sel_m.add_argument("--provider-used", type=float, default=0.0)
+    sel_m.add_argument("--agentic", action="store_true")
+    sel_m.add_argument("--selfrepair", action="store_true")
+    sel_m.add_argument("--policy", action="store_true")
 
     args = parser.parse_args()
     os.umask(0o077)
@@ -129,6 +144,24 @@ def main():
                 result = ResearchCatalog(directory / "research-catalog.json").load()
             elif args.command == "scheduler-list":
                 result = PortableScheduler(directory / "scheduler.sqlite3").list_jobs()
+            elif args.command == "select-model":
+                if args.policy:
+                    result = get_selection_policy_snapshot()
+                else:
+                    result = select_model_strategy(
+                        provider=args.provider,
+                        stage=args.stage,
+                        tier=args.tier,
+                        title=args.title,
+                        prompt=args.prompt,
+                        attempt=args.attempt,
+                        prior_error=args.prior_error,
+                        rca_category=args.rca_category,
+                        is_agentic=bool(args.agentic),
+                        is_selfrepair=bool(args.selfrepair),
+                        headroom_ratio=args.headroom,
+                        provider_used_ratio=args.provider_used,
+                    )
             elif args.command == "serve-status":
                 if not 0 <= args.port <= 65535:
                     raise ValueError("Invalid port.")

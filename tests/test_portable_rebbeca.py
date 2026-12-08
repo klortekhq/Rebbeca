@@ -32,7 +32,7 @@ from rebbeca.verification import verify_json
 
 class UnifiedRebbecaTests(unittest.TestCase):
     def test_01_version_brand_and_valid_svg_assets(self):
-        self.assertEqual(__version__, "0.4.0")
+        self.assertEqual(__version__, "0.5.0")
         for svg in ("assets/rebbeca-logo.svg", "assets/rebbeca-mark.svg"):
             p = ROOT / svg
             self.assertTrue(p.is_file())
@@ -189,6 +189,32 @@ class UnifiedRebbecaTests(unittest.TestCase):
                     self.assertEqual(resp.status, 200)
                     self.assertFalse(json.loads(resp.read().decode())["configured"])
 
+                with urllib.request.urlopen(urllib.request.Request(base_url + "/api/v1/model-selector/policy", headers={"Authorization": f"Basic {auth}"}), timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    mpol = json.loads(resp.read().decode())
+                    self.assertTrue(mpol["dynamic_selection_enabled"])
+
+                with urllib.request.urlopen(
+                    urllib.request.Request(
+                        base_url + "/api/v1/model-selector/decide?provider=codex_cli&stage=VERIFICATION_AND_HARDENING&attempt=2&agentic=1",
+                        headers={"Authorization": f"Basic {auth}"},
+                    ),
+                    timeout=5,
+                ) as resp:
+                    self.assertEqual(resp.status, 200)
+                    mdec = json.loads(resp.read().decode())
+                    self.assertEqual(mdec["variant"], "flagship")
+                    self.assertEqual(mdec["effort"], "xhigh")
+
+                cli_sel = subprocess.run(
+                    [sys.executable, "-m", "rebbeca", "--data-dir", str(data_dir), "select-model",
+                     "--provider", "antigravity_cli", "--stage", "DESIGN_AND_SPEC", "--headroom", "0.10"],
+                    cwd=str(install_dir), capture_output=True, text=True, check=True,
+                )
+                sel_json = json.loads(cli_sel.stdout)
+                self.assertEqual(sel_json["quota_mode"], "conserve")
+                self.assertEqual(sel_json["effort"], "medium")
+
                 readme_top = (ROOT / "README.md").read_text(encoding="utf-8")
                 self.assertIn('<h1 align="center">Rebbeca</h1>', readme_top)
                 self.assertNotIn("KLØRTEK Rebbeca", readme_top)
@@ -200,6 +226,34 @@ class UnifiedRebbecaTests(unittest.TestCase):
                     proc.stdout.close()
                 if proc.stderr:
                     proc.stderr.close()
+
+    def test_autonomous_model_variant_effort_selector(self):
+        from rebbeca.model_selector import get_selection_policy_snapshot, select_model_strategy
+
+        simple = select_model_strategy(provider="gemini_free", stage="AUDIT_AND_PLAN", prompt="check status")
+        self.assertEqual(simple["variant"], "economy")
+        self.assertEqual(simple["effort"], "low")
+        self.assertEqual(simple["thinking_budget"], 0)
+
+        retry = select_model_strategy(
+            provider="codex_cli",
+            stage="VERIFICATION_AND_HARDENING",
+            title="Refactor concurrency lock and TLS verification",
+            attempt=3,
+            prior_error="TIMEOUT",
+            is_agentic=True,
+        )
+        self.assertEqual(retry["variant"], "flagship")
+        self.assertEqual(retry["effort"], "xhigh")
+        self.assertIn(retry["model"], ("gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra"))
+
+        agy = select_model_strategy(
+            provider="antigravity_cli",
+            stage="STAGED_IMPLEMENTATION",
+            antigravity_models_override=["gemini-4-argon-high", "gemini-3.8-flash-medium", "gemini-3.7-flash-medium"],
+        )
+        self.assertEqual(agy["model"], "gemini-3.7-flash-medium")
+        self.assertEqual(get_selection_policy_snapshot()["dynamic_selection_enabled"], True)
 
 
 if __name__ == "__main__":

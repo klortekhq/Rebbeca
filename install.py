@@ -33,6 +33,7 @@ FILES = (
     "rebbeca/extensions.py",
     "rebbeca/identity.py",
     "rebbeca/migration.py",
+    "rebbeca/model_selector.py",
     "rebbeca/objectives.py",
     "rebbeca/optimizer.py",
     "rebbeca/provider_auth.py",

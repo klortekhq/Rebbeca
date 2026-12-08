@@ -6,7 +6,9 @@ import os
 import re
 import secrets
 import stat
+from urllib.parse import parse_qs, urlsplit
 
+from .model_selector import get_selection_policy_snapshot, select_model_strategy
 from .objectives import list_recent
 from .provider_auth import ProviderAuthManager
 from .status_page import APP_JS, render
@@ -69,14 +71,37 @@ def serve(core, directory, port, language):
         def do_GET(self):
             if not self._authorized():
                 return
-            if self.path == "/":
+            parsed = urlsplit(self.path)
+            route = parsed.path
+            qs = parse_qs(parsed.query)
+            if route == "/":
                 self.send_document(200, render(core, language, csrf_token=csrf_token).encode("utf-8"), "text/html; charset=utf-8")
-            elif self.path == "/app.js":
+            elif route == "/app.js":
                 self.send_document(200, APP_JS.encode("utf-8"), "application/javascript; charset=utf-8")
-            elif self.path == "/api/v1/objectives":
+            elif route == "/api/v1/objectives":
                 self.send_json(200, {"objectives": list_recent(core)})
-            elif self.path == "/api/v1/auth/providers":
+            elif route == "/api/v1/auth/providers":
                 self.send_json(200, auth_mgr.status_snapshot())
+            elif route == "/api/v1/model-selector/policy":
+                self.send_json(200, get_selection_policy_snapshot())
+            elif route == "/api/v1/model-selector/decide":
+                try:
+                    attempt = max(1, int((qs.get("attempt") or ["1"])[0]))
+                    headroom = float((qs.get("headroom") or ["1.0"])[0])
+                except (TypeError, ValueError):
+                    return self.send_json(400, {"error": "Invalid numeric parameter."})
+                decision = select_model_strategy(
+                    provider=(qs.get("provider") or ["codex_cli"])[0],
+                    stage=(qs.get("stage") or ["STAGED_IMPLEMENTATION"])[0],
+                    tier=(qs.get("tier") or [""])[0],
+                    title=(qs.get("title") or [""])[0],
+                    prompt=(qs.get("prompt") or [""])[0],
+                    attempt=attempt,
+                    prior_error=(qs.get("prior_error") or [""])[0],
+                    is_agentic=((qs.get("agentic") or ["0"])[0].lower() in ("1", "true", "yes")),
+                    headroom_ratio=headroom,
+                )
+                self.send_json(200, decision)
             else:
                 self.send_document(404, b"Not found.\n")
 
