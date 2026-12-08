@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "klortek-rebbeca"
+version = "0.2.0"
+description = "Self-hosted engineering memory core (SQLite WAL + FTS5), deterministic objective queue, verification engine, and loopback status dashboard."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+authors = [
+  {name = "KLORTEK HQ"}
+]
+keywords = ["rebbeca", "klortek", "sqlite", "fts5", "memory", "verification", "self-hosted"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Database :: Database Engines/Servers",
+]
+dependencies = []
+
+[project.scripts]
+rebbeca = "rebbeca.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/klortekhq/rebbeca"
+Repository = "https://github.com/klortekhq/rebbeca"
+Issues = "https://github.com/klortekhq/rebbeca/issues"
+Releases = "https://github.com/klortekhq/rebbeca/releases"
+Funding = "https://buymeacoffee.com/klortekhq"
+
+[tool.setuptools.packages.find]
+include = ["rebbeca*"]
