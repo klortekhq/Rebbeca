@@ -1,4 +1,4 @@
-"""Install the portable candidate to a new directory without network access."""
+"""Install REBBECA into a clean application directory without network access."""
 import argparse
 from pathlib import Path
 import shutil
@@ -7,9 +7,31 @@ import sys
 import tempfile
 
 
-FILES = ("rebbeca/__init__.py", "rebbeca/__main__.py", "rebbeca/cognitive_core.py",
-         "rebbeca/objectives.py", "rebbeca/status_page.py", "rebbeca/verification.py",
-         "rebbeca/status_server.py", "README.md", "README.es.md")
+FILES = (
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "README.es.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "pyproject.toml",
+    "docs/GETTING_STARTED.md",
+    "docs/GUIA_INICIO.md",
+    "docs/CLI_AND_API.md",
+    "docs/ARCHITECTURE.md",
+    "docs/DEPLOYMENT.md",
+    "docs/TROUBLESHOOTING.md",
+    "examples/quickstart.py",
+    "examples/sample_settings.json",
+    "rebbeca/__init__.py",
+    "rebbeca/__main__.py",
+    "rebbeca/cognitive_core.py",
+    "rebbeca/objectives.py",
+    "rebbeca/status_page.py",
+    "rebbeca/verification.py",
+    "rebbeca/status_server.py",
+)
 
 
 def main():
