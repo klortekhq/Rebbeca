@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Runnable 60-second walkthrough of unified KLORTEK Rebbeca (all integrated subsystems)."""
+"""Runnable 60-second walkthrough of unified Rebbeca (all integrated subsystems)."""
 from __future__ import annotations
 
 from contextlib import closing

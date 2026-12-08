@@ -1,6 +1,6 @@
 # Rebbeca Unified Architecture
 
-KLØRTEK Rebbeca consolidates 12 zero-dependency Python 3.11+ standard-library modules into one cohesive architecture:
+Rebbeca consolidates 12 zero-dependency Python 3.11+ standard-library modules into one cohesive architecture:
 
 | Layer | Modules | Role |
 | --- | --- | --- |

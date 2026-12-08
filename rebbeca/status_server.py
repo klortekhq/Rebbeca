@@ -1,4 +1,4 @@
-"""Loopback-only status API with an installation-specific operator credential."""
+"""Loopback-only status & Web UI provider login API with operator credential and CSRF protection."""
 import base64
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -8,7 +8,8 @@ import secrets
 import stat
 
 from .objectives import list_recent
-from .status_page import render
+from .provider_auth import ProviderAuthManager
+from .status_page import APP_JS, render
 
 
 def expected_authorization(directory):
@@ -27,6 +28,8 @@ def expected_authorization(directory):
 
 def serve(core, directory, port, language):
     desired = expected_authorization(directory)
+    csrf_token = secrets.token_urlsafe(32)
+    auth_mgr = ProviderAuthManager(directory)
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -43,31 +46,72 @@ def serve(core, directory, port, language):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy",
-                             "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+                             "default-src 'none'; script-src 'self'; connect-src 'self'; "
+                             "style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
             if challenge:
-                self.send_header("WWW-Authenticate", 'Basic realm="REBBECA local"')
+                self.send_header("WWW-Authenticate", 'Basic realm="Rebbeca local"')
             self.end_headers()
             self.wfile.write(content)
 
-        def do_GET(self):
+        def send_json(self, status, payload):
+            self.send_document(status, json.dumps(payload).encode("utf-8"), "application/json")
+
+        def _authorized(self):
             if self.headers.get("Host", "") not in {"127.0.0.1", f"127.0.0.1:{self.server.server_port}"}:
                 self.send_document(400, b"Invalid host.\n")
-                return
+                return False
             supplied = self.headers.get("Authorization", "").encode("latin-1")
             if not secrets.compare_digest(supplied, desired):
                 self.send_document(401, b"Authorization required.\n", challenge=True)
-            elif self.path == "/":
-                self.send_document(200, render(core, language).encode("utf-8"), "text/html; charset=utf-8")
+                return False
+            return True
+
+        def do_GET(self):
+            if not self._authorized():
+                return
+            if self.path == "/":
+                self.send_document(200, render(core, language, csrf_token=csrf_token).encode("utf-8"), "text/html; charset=utf-8")
+            elif self.path == "/app.js":
+                self.send_document(200, APP_JS.encode("utf-8"), "application/javascript; charset=utf-8")
             elif self.path == "/api/v1/objectives":
-                self.send_document(200, json.dumps({"objectives": list_recent(core)}).encode("utf-8"),
-                                   "application/json")
+                self.send_json(200, {"objectives": list_recent(core)})
+            elif self.path == "/api/v1/auth/providers":
+                self.send_json(200, auth_mgr.status_snapshot())
             else:
                 self.send_document(404, b"Not found.\n")
 
+        def do_POST(self):
+            if not self._authorized():
+                return
+            if not secrets.compare_digest(self.headers.get("X-Rebbeca-CSRF", ""), csrf_token):
+                return self.send_json(403, {"error": "Invalid CSRF token."})
+            try:
+                length = int(self.headers.get("Content-Length") or "0")
+                if not 0 < length <= 16384:
+                    return self.send_json(413, {"error": "Invalid body size."})
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                if not isinstance(body, dict):
+                    raise ValueError("JSON object required.")
+                prov = str(body.get("provider") or "").strip()
+                if self.path == "/api/v1/auth/save-key":
+                    return self.send_json(200, auth_mgr.save_key(prov, str(body.get("secret") or "")))
+                if self.path == "/api/v1/auth/delete-key":
+                    return self.send_json(200, auth_mgr.delete_key(prov))
+                if self.path == "/api/v1/auth/start":
+                    return self.send_json(200, auth_mgr.start_oauth_login(prov))
+                if self.path == "/api/v1/auth/submit-code":
+                    return self.send_json(200, auth_mgr.submit_code(prov, str(body.get("code") or "")))
+                if self.path == "/api/v1/auth/cancel":
+                    return self.send_json(200, auth_mgr.cancel_oauth_login(prov))
+                return self.send_json(404, {"error": "Not found."})
+            except (ValueError, json.JSONDecodeError) as exc:
+                return self.send_json(400, {"error": str(exc)})
+            except RuntimeError as exc:
+                return self.send_json(503, {"error": str(exc)})
+
     with HTTPServer(("127.0.0.1", port), Handler) as server:
-        print(json.dumps({"listen": "127.0.0.1", "port": server.server_port}), flush=True)
+        print(json.dumps({"listen": "127.0.0.1", "port": server.server_port, "csrf_token": csrf_token}), flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
-

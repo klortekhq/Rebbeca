@@ -1,4 +1,4 @@
-# Getting Started with KLØRTEK Rebbeca
+# Getting Started with Rebbeca
 
 ## 1. Prerequisites
 

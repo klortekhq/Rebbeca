@@ -1,9 +1,9 @@
 # Changelog
 
-All notable changes to KLØRTEK Rebbeca are documented in this file.
+All notable changes to Rebbeca are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
-## [0.3.0] - 2026-12-08
+## [0.4.0] - 2026-12-08
 
 ### Added
 - Unified all core platform subsystems directly inside `rebbeca/`:

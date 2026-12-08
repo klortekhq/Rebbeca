@@ -1,4 +1,4 @@
-# Contributing to KLØRTEK Rebbeca
+# Contributing to Rebbeca
 
 Contributions improving reliability, security, optimization, and documentation are welcome.
 

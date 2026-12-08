@@ -1,4 +1,4 @@
-"""Canonical portfolio and component identity resolution for KLORTEK Rebbeca."""
+"""Canonical portfolio and component identity resolution for Rebbeca."""
 from __future__ import annotations
 
 import re
