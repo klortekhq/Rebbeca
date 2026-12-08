@@ -1,4 +1,4 @@
-"""Deterministic interval scheduler for Rebbeca ($0.00 local maintenance & checks)."""
+"""Deterministic interval scheduler for Rebbeca (local maintenance & checks)."""
 from __future__ import annotations
 
 from contextlib import closing
