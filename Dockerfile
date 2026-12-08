@@ -11,6 +11,8 @@ RUN useradd --system --uid 10001 --create-home --home-dir /var/lib/rebbeca rebbe
 WORKDIR /opt/rebbeca
 COPY --chown=rebbeca:rebbeca rebbeca ./rebbeca
 COPY --chown=rebbeca:rebbeca examples ./examples
+COPY --chown=rebbeca:rebbeca assets ./assets
+COPY --chown=rebbeca:rebbeca docs ./docs
 COPY --chown=rebbeca:rebbeca README.md README.es.md LICENSE NOTICE install.py pyproject.toml ./
 
 USER rebbeca

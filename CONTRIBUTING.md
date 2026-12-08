@@ -1,23 +1,17 @@
-# Contributing to KLØRTEK REBBECA
+# Contributing to KLØRTEK Rebbeca
 
-Contributions that improve reliability, security, test coverage, and developer experience are welcome.
+Contributions improving reliability, security, optimization, and documentation are welcome.
 
-## Development Principles
-
-1. **Python 3.11+ Standard Library Only:** Runtime code under `rebbeca/` must not require third-party PyPI packages.
-2. **Zero Cloud Telemetry / Zero Mandatory Billing:** All core behavior must work offline using local SQLite WAL + FTS5.
-3. **Security First:** Preserve `0700` data-dir enforcement, `O_NOFOLLOW` descriptor checks, `Host` / token verification in `status_server.py`, and secret redaction in `cognitive_core.py`.
-4. **Test Coverage:** Add or update `unittest` cases under `tests/` for every behavioral fix or feature.
-5. **No Secrets or Environment Artifacts:** Never commit API keys, OAuth tokens, `.sqlite3*` files, local filesystem paths, or private IP addresses.
-
-## Local Workflow
+1. Keep `rebbeca/` runtime modules compatible with **Python 3.11+ standard library only** (`dependencies = []`).
+2. Keep every core workflow **offline and `$0.00`**.
+3. Preserve all `0700`/`0600`, `O_NOFOLLOW`, token redaction, and capability narrowing invariants.
+4. Cover changes with `unittest` tests under `tests/`.
+5. Never commit credentials, local filesystem paths, emails, or private IP addresses.
 
 ```sh
-git clone https://github.com/klortekhq/rebbeca.git
-cd rebbeca
+git clone https://github.com/klortekhq/Rebbeca.git
+cd Rebbeca
 python3 -m compileall -q rebbeca install.py examples
 python3 -m unittest discover -s tests -v
 python3 examples/quickstart.py
 ```
-
-Submit pull requests targeting the `main` branch with a concise summary and test output.

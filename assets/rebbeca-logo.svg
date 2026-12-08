@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 112" role="img" aria-label="KLORTEK Rebbeca logo">
+  <defs>
+    <linearGradient id="logoBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="100%" stop-color="#16223b"/>
+    </linearGradient>
+    <linearGradient id="logoStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="55%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#2dd4bf"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="416" height="108" rx="22" fill="url(#logoBg)" stroke="#334155" stroke-width="2"/>
+  <g transform="translate(18,14) scale(0.65625)">
+    <polygon points="64,12 110,38 110,90 64,116 18,90 18,38" fill="#0f172a" stroke="url(#logoStroke)" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M44 92 V36 H69 C80 36 87 42 87 52 C87 60 81 66 72 67 L88 92 H74 L60 69 H54 V92 Z M54 46 V59 H68 C73 59 76 56 76 52.5 C76 49 73 46 68 46 Z" fill="#f8fafc"/>
+    <circle cx="64" cy="12" r="5" fill="#38bdf8"/>
+    <circle cx="110" cy="90" r="5" fill="#2dd4bf"/>
+    <circle cx="18" cy="90" r="5" fill="#818cf8"/>
+  </g>
+  <text x="118" y="59" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="38" font-weight="700" letter-spacing="0.5" fill="#f8fafc">Rebbeca</text>
+  <text x="120" y="83" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" letter-spacing="2.2" fill="#38bdf8">KLORTEK SELF-HOSTED CORE</text>
+  <rect x="316" y="40" width="76" height="24" rx="12" fill="#1e293b" stroke="#2dd4bf" stroke-width="1.2"/>
+  <text x="354" y="56" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#2dd4bf">MIT Core</text>
+</svg>

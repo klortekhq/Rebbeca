@@ -1,6 +1,6 @@
 # Self-Hosted Deployment Guide
 
-This guide covers running KLØRTEK REBBECA persistently on a Linux host or inside Docker with strict filesystem isolation.
+This guide covers running KLØRTEK Rebbeca persistently on a Linux host or inside Docker with strict filesystem isolation.
 
 ---
 
@@ -45,7 +45,7 @@ Create `/etc/systemd/system/rebbeca-status.service`:
 
 ```ini
 [Unit]
-Description=KLORTEK REBBECA Loopback Status Server
+Description=KLORTEK Rebbeca Loopback Status Server
 After=network.target
 
 [Service]
