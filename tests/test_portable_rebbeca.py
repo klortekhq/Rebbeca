@@ -32,7 +32,7 @@ from rebbeca.verification import verify_json
 
 class UnifiedRebbecaTests(unittest.TestCase):
     def test_01_version_brand_and_valid_svg_assets(self):
-        self.assertEqual(__version__, "0.5.0")
+        self.assertEqual(__version__, "0.6.0")
         for svg in ("assets/rebbeca-logo.svg", "assets/rebbeca-mark.svg"):
             p = ROOT / svg
             self.assertTrue(p.is_file())
@@ -214,6 +214,48 @@ class UnifiedRebbecaTests(unittest.TestCase):
                 sel_json = json.loads(cli_sel.stdout)
                 self.assertEqual(sel_json["quota_mode"], "conserve")
                 self.assertEqual(sel_json["effort"], "medium")
+
+                # Specialized agents CRUD and isolated threads over loopback HTTP
+                with urllib.request.urlopen(urllib.request.Request(base_url + "/api/agents", headers={"Authorization": f"Basic {auth}"}), timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    ag_list = json.loads(resp.read().decode())["agents"]
+                    self.assertIn("general", {a["id"] for a in ag_list})
+                    self.assertGreaterEqual(len(ag_list), 4)
+
+                req_ag = urllib.request.Request(
+                    base_url + "/api/agents",
+                    data=json.dumps({
+                        "action": "create",
+                        "name": "Security Auditor",
+                        "role": "Static security checks",
+                        "system_prompt": "Focus strictly on input validation and SQL parameterization.",
+                        "effort_preference": "high",
+                        "auto_enqueue": False,
+                    }).encode(),
+                    headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json", "X-Rebbeca-CSRF": csrf_tok},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_ag, timeout=5) as resp:
+                    self.assertEqual(resp.status, 201)
+                    created_ag = json.loads(resp.read().decode())["agent"]
+                    self.assertFalse(created_ag["auto_enqueue"])
+
+                req_msg = urllib.request.Request(
+                    base_url + "/api/chat",
+                    data=json.dumps({"agent_id": created_ag["id"], "text": "Audit SQL queries"}).encode(),
+                    headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json", "X-Rebbeca-CSRF": csrf_tok},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_msg, timeout=5) as resp:
+                    self.assertEqual(resp.status, 201)
+
+                with urllib.request.urlopen(urllib.request.Request(base_url + "/api/chat?agent=general", headers={"Authorization": f"Basic {auth}"}), timeout=5) as resp:
+                    gen_msgs = json.loads(resp.read().decode())["messages"]
+                    self.assertEqual(gen_msgs, [])
+
+                with urllib.request.urlopen(urllib.request.Request(base_url + "/api/chat?agent=" + created_ag["id"], headers={"Authorization": f"Basic {auth}"}), timeout=5) as resp:
+                    spec_msgs = json.loads(resp.read().decode())["messages"]
+                    self.assertEqual(len(spec_msgs), 1)
 
                 readme_top = (ROOT / "README.md").read_text(encoding="utf-8")
                 self.assertIn('<h1 align="center">Rebbeca</h1>', readme_top)

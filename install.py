@@ -28,6 +28,7 @@ FILES = (
     "examples/sample_settings.json",
     "rebbeca/__init__.py",
     "rebbeca/__main__.py",
+    "rebbeca/agents.py",
     "rebbeca/assurance.py",
     "rebbeca/cognitive_core.py",
     "rebbeca/extensions.py",

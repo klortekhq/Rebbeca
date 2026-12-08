@@ -8,6 +8,7 @@ import secrets
 import stat
 from urllib.parse import parse_qs, urlsplit
 
+from .agents import AgentStore
 from .model_selector import get_selection_policy_snapshot, select_model_strategy
 from .objectives import list_recent
 from .provider_auth import ProviderAuthManager
@@ -32,6 +33,7 @@ def serve(core, directory, port, language):
     desired = expected_authorization(directory)
     csrf_token = secrets.token_urlsafe(32)
     auth_mgr = ProviderAuthManager(directory)
+    agent_store = AgentStore(directory)
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -82,6 +84,13 @@ def serve(core, directory, port, language):
                 self.send_json(200, {"objectives": list_recent(core)})
             elif route == "/api/v1/auth/providers":
                 self.send_json(200, auth_mgr.status_snapshot())
+            elif route == "/api/agents":
+                self.send_json(200, {"agents": agent_store.list_agents()})
+            elif route == "/api/chat":
+                aid = (qs.get("agent") or ["general"])[0]
+                ag = agent_store.get_agent(aid) or agent_store.get_agent("general")
+                msgs = agent_store.list_messages(ag["id"] if ag else aid)
+                self.send_json(200, {"agent": ag, "messages": msgs})
             elif route == "/api/v1/model-selector/policy":
                 self.send_json(200, get_selection_policy_snapshot())
             elif route == "/api/v1/model-selector/decide":
@@ -118,6 +127,24 @@ def serve(core, directory, port, language):
                 if not isinstance(body, dict):
                     raise ValueError("JSON object required.")
                 prov = str(body.get("provider") or "").strip()
+                if self.path == "/api/agents":
+                    act = str(body.get("action") or "").strip()
+                    if act == "create":
+                        return self.send_json(201, {"agent": agent_store.create_agent(body)})
+                    if act == "update":
+                        return self.send_json(200, {"agent": agent_store.update_agent(str(body.get("id") or ""), body)})
+                    if act == "delete":
+                        return self.send_json(200, agent_store.delete_agent(str(body.get("id") or "")))
+                    if act == "clear_thread":
+                        return self.send_json(200, agent_store.clear_thread(str(body.get("id") or "general")))
+                    raise ValueError("Unsupported agent action.")
+                if self.path == "/api/chat":
+                    msg = agent_store.post_message(
+                        str(body.get("agent_id") or "general"),
+                        str(body.get("content") or body.get("text") or ""),
+                        workspace=str(body.get("workspace") or ""),
+                    )
+                    return self.send_json(201, msg)
                 if self.path == "/api/v1/auth/save-key":
                     return self.send_json(200, auth_mgr.save_key(prov, str(body.get("secret") or "")))
                 if self.path == "/api/v1/auth/delete-key":

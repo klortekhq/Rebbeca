@@ -63,6 +63,36 @@ APP_JS = r"""(function(){
       setTimeout(load, 600);
     }));
   }
+  const agRoot = document.getElementById('agents-panel');
+  if (agRoot) {
+    let selected = 'general';
+    async function loadAgents() {
+      const d = await api('/api/agents');
+      const items = d.agents || [];
+      if (!items.some(x => x.id === selected) && items.length) selected = items[0].id;
+      const th = await api('/api/chat?agent=' + encodeURIComponent(selected));
+      const msgs = th.messages || [];
+      agRoot.innerHTML = `<div class="grid">
+        <div class="card">
+          <strong>Agents (${items.length})</strong>
+          <div class="flow">${items.map(a => `<button type="button" data-sel="${esc(a.id)}" ${a.id===selected?'style="border:2px solid #2ea043"':''}>[${esc(a.icon)}] ${esc(a.name)} (${esc(a.message_count||0)})</button>`).join('')}</div>
+        </div>
+        <div class="card">
+          <strong>Thread: ${esc((th.agent||{}).name || selected)}</strong>
+          <div class="flow">${msgs.length ? msgs.map(m => `<div><code>${esc(m.role)}</code>: ${esc(m.content)}</div>`).join('') : '<em>Isolated thread ready.</em>'}</div>
+          <form id="ag-chat-form"><input type="text" name="text" placeholder="Message selected agent" required><button type="submit">Send</button></form>
+        </div>
+      </div>`;
+      agRoot.querySelectorAll('[data-sel]').forEach(b => b.addEventListener('click', () => { selected = b.dataset.sel; loadAgents(); }));
+      const cf = document.getElementById('ag-chat-form');
+      if (cf) cf.addEventListener('submit', async e => {
+        e.preventDefault();
+        await api('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({agent_id:selected, text:cf.elements.text.value})});
+        loadAgents();
+      });
+    }
+    loadAgents().catch(() => {});
+  }
   load().catch(() => {});
 })();
 """
@@ -71,11 +101,13 @@ APP_JS = r"""(function(){
 def render(core, language="es", csrf_token=""):
     if language == "es":
         heading, project, status, empty = "Objetivos de Rebbeca", "Proyecto", "Estado", "Aún no hay objetivos."
+        ag_heading = "Agentes especializados (hilos separados)"
         auth_heading = "Proveedores y credenciales (sin CLI)"
         ms_heading = "Selección autónoma de modelo, variante y esfuerzo"
         states = {"pending": "Pendiente", "verified": "Verificado", "failed": "Fallido"}
     else:
         heading, project, status, empty = "Rebbeca objectives", "Project", "Status", "No objectives yet."
+        ag_heading = "Specialized Agents (Isolated Threads)"
         auth_heading = "Provider Logins & Credentials (Web UI)"
         ms_heading = "Autonomous Model, Variant & Effort Selection"
         states = {"pending": "Pending", "verified": "Verified", "failed": "Failed"}
@@ -88,7 +120,7 @@ def render(core, language="es", csrf_token=""):
                f'<th scope="col">{status}</th></tr></thead><tbody>{rows}</tbody></table></div>'
                if rows else f"<p>{empty}</p>")
     csrf_meta = f'<meta name="csrf-token" content="{escape(csrf_token)}">\n' if csrf_token else ""
-    auth_block = f'<section aria-label="{auth_heading}"><h2>{auth_heading}</h2><div id="auth-cards" class="grid"></div></section>\n' if csrf_token else ""
+    auth_block = (f'<section aria-label="{ag_heading}"><h2>{ag_heading}</h2><div id="agents-panel"></div></section>\n' + f'<section aria-label="{auth_heading}"><h2>{auth_heading}</h2><div id="auth-cards" class="grid"></div></section>\n') if csrf_token else ""
     script_tag = '<script src="/app.js" defer></script>\n' if csrf_token else ""
     pol = get_selection_policy_snapshot()
     band_cards = "".join(
