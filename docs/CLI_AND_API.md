@@ -17,6 +17,7 @@
 | `research-catalog` | `<name> <source_type> <license_type> <purpose>` | Registers reference source provenance in `research-catalog.json` |
 | `research-list` | `—` | Lists cataloged research sources |
 | `scheduler-list` | `—` | Lists recurring tasks in `scheduler.sqlite3` |
+| `select-model` | `[--provider P] [--stage S] [--attempt N] [--policy]` | Computes dynamic `(model, variant, effort, thinking_budget, reason)` or active policy |
 | `status-html` | `[--lang es|en]` | Renders standalone accessible HTML5 status view |
 | `serve-status` | `[--lang es|en] [--port N]` | Serves authenticated loopback HTTP dashboard (`/` & `/api/v1/objectives`) |
 
@@ -32,4 +33,11 @@
 - `rebbeca.research`: `ResearchCatalog`, `ResearchQuarantine`.
 - `rebbeca.migration`: `migrate_records_json_to_sqlite`.
 - `rebbeca.scheduler`: `PortableScheduler`.
+- `rebbeca.model_selector`: `assess_task_profile`, `select_model_strategy`, `get_selection_policy_snapshot`.
 - `rebbeca.objectives`, `rebbeca.verification`, `rebbeca.status_page`, `rebbeca.status_server`.
+
+### Loopback HTTP Endpoints (`serve-status`)
+- `GET /api/v1/objectives` — Recent local verification objectives.
+- `GET /api/v1/auth/providers` — Provider login and credential readiness.
+- `GET /api/v1/model-selector/policy` — Active model, variant, effort, and quota-pacing policy.
+- `GET /api/v1/model-selector/decide?provider=...&stage=...&attempt=...` — Evaluate selection decision on demand.

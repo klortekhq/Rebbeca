@@ -14,11 +14,12 @@
 
 ---
 
-**Rebbeca** (`v0.4.0`) integra en un **único repositorio sin dependencias externas** el núcleo cognitivo SQLite WAL + FTS5, la cola determinista de objetivos, el analizador y optimizador continuo AST/SQLite, los contratos tipados de extensiones, el registro de aseguramiento, el catálogo/migración offline, el planificador recurrente y la API/panel autenticado en loopback.
+**Rebbeca** (`v0.5.0`) integra en un **único repositorio sin dependencias externas** el núcleo cognitivo SQLite WAL + FTS5, la cola determinista de objetivos, el analizador y optimizador continuo AST/SQLite, los contratos tipados de extensiones, el registro de aseguramiento, el catálogo/migración offline, el planificador recurrente y la API/panel autenticado en loopback.
 
 Funciona completamente en local con **cero cuentas en la nube, cero telemetría y cero librerías de terceros**.
 
 
+- **Selección autónoma de modelo, variante y esfuerzo (`rebbeca.model_selector`):** Elige dinámicamente proveedor/modelo, variante (`economy`/`balanced`/`flagship`) y esfuerzo interno de razonamiento (`low`..`max` y `thinkingBudget`) según fase, complejidad, reintentos/RCA y margen de cuota.
 - **Logins de proveedores desde la interfaz web (`serve-status`):** Guarda claves o inicia sesión OAuth/Device-Code directamente desde el navegador (`rebbeca.provider_auth`) sin usar CLI.
 
 ---
@@ -92,6 +93,7 @@ curl -sS -u "operator:$(cat "$DATA/operator.token")" http://127.0.0.1:8765/api/v
 | `rebbeca.research` | Catálogo de fuentes técnicas y cuarentena de solo lectura `0444` |
 | `rebbeca.migration` | Migrador offline JSON/Base64 a SQLite preservando integridad SHA-256 |
 | `rebbeca.scheduler` | Planificador determinista por intervalos respaldado en SQLite |
+| `rebbeca.model_selector` | Selección autónoma de modelo, variante, esfuerzo de razonamiento interno y ritmo de cuota |
 | `rebbeca.status_page` / `status_server` | Panel HTML5 accesible y API HTTP en `127.0.0.1` |
 
 ---

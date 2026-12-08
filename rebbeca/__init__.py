@@ -1,6 +1,6 @@
 """Rebbeca unified self-hosted engineering platform."""
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 __all__ = [
     "__version__",
     "assurance",
@@ -8,6 +8,7 @@ __all__ = [
     "extensions",
     "identity",
     "migration",
+    "model_selector",
     "objectives",
     "optimizer",
     "provider_auth",

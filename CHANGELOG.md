@@ -3,6 +3,13 @@
 All notable changes to Rebbeca are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-08
+
+### Added
+- Autonomous dynamic selection engine (`rebbeca.model_selector`) for model, variant (`economy`/`balanced`/`flagship`), and internal reasoning effort (`low`/`medium`/`high`/`xhigh`/`max` and Gemini `thinkingBudget`), with deterministic retry/RCA escalation and quota-headroom pacing.
+- CLI subcommand `rebbeca select-model` (with `--policy` inspection and task-level simulation).
+- Authenticated loopback API routes `/api/v1/model-selector/policy` and `/api/v1/model-selector/decide`, plus Autonomous Model Selection section in `status_page.render()`.
+
 ## [0.4.0] - 2026-12-08
 
 ### Added
