@@ -69,21 +69,67 @@ APP_JS = r"""(function(){
     async function loadAgents() {
       const d = await api('/api/agents');
       const items = d.agents || [];
+      const provs = d.available_providers || [];
+      const fmtProv = ag => {
+        const list = Array.isArray(ag && ag.allowed_providers) ? ag.allowed_providers : ['all'];
+        if (!list.length || list.includes('all')) return 'All AIs (auto)';
+        return list.map(id => (provs.find(p => p.id === id) || {}).short_label || id).join(' + ');
+      };
       if (!items.some(x => x.id === selected) && items.length) selected = items[0].id;
+      const curAg = items.find(x => x.id === selected) || items[0] || {};
       const th = await api('/api/chat?agent=' + encodeURIComponent(selected));
       const msgs = th.messages || [];
+      const curProvs = Array.isArray(curAg.allowed_providers) && curAg.allowed_providers.length ? curAg.allowed_providers : ['all'];
+      const curMode = curProvs.includes('all') ? 'all' : (curProvs.length === 1 ? 'single' : 'custom');
       agRoot.innerHTML = `<div class="grid">
         <div class="card">
           <strong>Agents (${items.length})</strong>
-          <div class="flow">${items.map(a => `<button type="button" data-sel="${esc(a.id)}" ${a.id===selected?'style="border:2px solid #2ea043"':''}>[${esc(a.icon)}] ${esc(a.name)} (${esc(a.message_count||0)})</button>`).join('')}</div>
+          <div class="flow">${items.map(a => `<button type="button" data-sel="${esc(a.id)}" ${a.id===selected?'style="border:2px solid #2ea043"':''}>[${esc(a.icon)}] ${esc(a.name)} · ${esc(fmtProv(a))} (${esc(a.message_count||0)})</button>`).join('')}</div>
         </div>
         <div class="card">
-          <strong>Thread: ${esc((th.agent||{}).name || selected)}</strong>
+          <strong>Thread: ${esc(curAg.name || selected)} (${esc(fmtProv(curAg))})</strong>
           <div class="flow">${msgs.length ? msgs.map(m => `<div><code>${esc(m.role)}</code>: ${esc(m.content)}</div>`).join('') : '<em>Isolated thread ready.</em>'}</div>
           <form id="ag-chat-form"><input type="text" name="text" placeholder="Message selected agent" required><button type="submit">Send</button></form>
         </div>
+        <div class="card">
+          <strong>Agent AI Routing (${esc(curAg.name || selected)})</strong>
+          <form id="ag-cfg-form" class="flow">
+            <select name="mode" id="ag-cfg-mode">
+              <option value="all"${curMode==='all'?' selected':''}>All AIs (automatic)</option>
+              <option value="single"${curMode==='single'?' selected':''}>Single AI</option>
+              <option value="custom"${curMode==='custom'?' selected':''}>Multiple AIs</option>
+            </select>
+            <select name="single" id="ag-cfg-single" style="display:${curMode==='single'?'block':'none'}">
+              ${provs.map(p => `<option value="${esc(p.id)}"${curProvs[0]===p.id?' selected':''}>${esc(p.label)}</option>`).join('')}
+            </select>
+            <div id="ag-cfg-custom" style="display:${curMode==='custom'?'flex':'none'};flex-direction:column;gap:.25rem">
+              ${provs.map(p => `<label><input type="checkbox" class="ag-cfg-chk" value="${esc(p.id)}"${(curProvs.includes('all')||curProvs.includes(p.id))?' checked':''}> ${esc(p.label)}</label>`).join('')}
+            </div>
+            <input type="text" name="model" value="${esc(curAg.model_preference || 'auto')}" placeholder="auto">
+            <button type="submit">Save AI Config</button>
+          </form>
+        </div>
       </div>`;
       agRoot.querySelectorAll('[data-sel]').forEach(b => b.addEventListener('click', () => { selected = b.dataset.sel; loadAgents(); }));
+      const modeEl = document.getElementById('ag-cfg-mode');
+      const singleEl = document.getElementById('ag-cfg-single');
+      const customEl = document.getElementById('ag-cfg-custom');
+      if (modeEl) modeEl.addEventListener('change', () => {
+        singleEl.style.display = modeEl.value === 'single' ? 'block' : 'none';
+        customEl.style.display = modeEl.value === 'custom' ? 'flex' : 'none';
+      });
+      const cfgForm = document.getElementById('ag-cfg-form');
+      if (cfgForm) cfgForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        let allowed = ['all'];
+        if (modeEl.value === 'single') allowed = [singleEl.value];
+        else if (modeEl.value === 'custom') {
+          allowed = [...agRoot.querySelectorAll('.ag-cfg-chk:checked')].map(c => c.value);
+          if (!allowed.length) return;
+        }
+        await api('/api/agents', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'update', id:selected, allowed_providers:allowed, model_preference:cfgForm.elements.model.value.trim()||'auto'})});
+        loadAgents();
+      });
       const cf = document.getElementById('ag-chat-form');
       if (cf) cf.addEventListener('submit', async e => {
         e.preventDefault();

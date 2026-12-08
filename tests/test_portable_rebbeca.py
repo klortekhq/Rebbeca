@@ -32,7 +32,7 @@ from rebbeca.verification import verify_json
 
 class UnifiedRebbecaTests(unittest.TestCase):
     def test_01_version_brand_and_valid_svg_assets(self):
-        self.assertEqual(__version__, "0.6.0")
+        self.assertEqual(__version__, "0.6.1")
         for svg in ("assets/rebbeca-logo.svg", "assets/rebbeca-mark.svg"):
             p = ROOT / svg
             self.assertTrue(p.is_file())
@@ -111,7 +111,7 @@ class UnifiedRebbecaTests(unittest.TestCase):
             data_dir = base / "data"
             data_dir.mkdir(mode=0o700)
             subprocess.run([sys.executable, str(ROOT / "install.py"), str(install_dir)], check=True, capture_output=True, text=True)
-            for reqf in ("README.md", "README.es.md", "LICENSE", "NOTICE", "assets/rebbeca-logo.svg", "rebbeca/optimizer.py"):
+            for reqf in ("README.md", "README.es.md", "LICENSE", "NOTICE", "assets/rebbeca-logo.svg", "rebbeca/optimizer.py", "rebbeca/docker_cleanup.py"):
                 self.assertTrue((install_dir / reqf).is_file(), f"Missing installed file {reqf}")
 
             for cmd in (
@@ -297,6 +297,58 @@ class UnifiedRebbecaTests(unittest.TestCase):
         self.assertEqual(agy["model"], "gemini-3.7-flash-medium")
         self.assertEqual(get_selection_policy_snapshot()["dynamic_selection_enabled"], True)
 
+    def test_agent_provider_selection_and_docker_cleanup_guard(self):
+        from rebbeca.agents import AgentStore, resolve_provider_chain
+        from rebbeca.docker_cleanup import (
+            ephemeral_label_args,
+            is_rebbeca_ephemeral_container,
+            cleanup_ephemeral_container,
+        )
+
+        with tempfile.TemporaryDirectory(prefix="rebbeca-ag-prov-") as td:
+            store = AgentStore(Path(td))
+            single = store.create_agent({
+                "name": "Codex Specialist",
+                "system_prompt": "Run targeted code analysis strictly with Codex.",
+                "allowed_providers": ["codex_cli"],
+                "model_preference": "gpt-6.1-sol",
+            })
+            self.assertEqual(single["allowed_providers"], ["codex_cli"])
+            self.assertEqual(single["provider_mode"], "single")
+            self.assertEqual(resolve_provider_chain(single), ("codex_cli",))
+
+            multi = store.update_agent(single["id"], {
+                "allowed_providers": ["codex_cli", "gemini_cli"],
+            })
+            self.assertEqual(multi["allowed_providers"], ["codex_cli", "gemini_cli"])
+            self.assertEqual(multi["provider_mode"], "custom")
+            self.assertEqual(resolve_provider_chain(multi), ("codex_cli", "gemini_cli"))
+
+            all_mode = store.update_agent(single["id"], {"allowed_providers": ["all"]})
+            self.assertEqual(all_mode["allowed_providers"], ["all"])
+            self.assertEqual(all_mode["provider_mode"], "all")
+            self.assertIsNone(resolve_provider_chain(all_mode))
+
+            with self.assertRaises(ValueError):
+                store.create_agent({
+                    "name": "Bad Provider",
+                    "system_prompt": "Invalid provider test prompt here.",
+                    "allowed_providers": ["unknown_ai"],
+                })
+
+        args = ephemeral_label_args("unit-smoke", "run-1")
+        self.assertIn("com.klortek.rebbeca.ephemeral=true", args)
+        self.assertIn("com.klortek.rebbeca.managed=rebbeca-test", args)
+        self.assertTrue(is_rebbeca_ephemeral_container("rebbeca-test-abc123"))
+        self.assertFalse(is_rebbeca_ephemeral_container("user-app"))
+        self.assertFalse(
+            is_rebbeca_ephemeral_container(
+                "rebbeca-test-spoof",
+                {"net.unraid.docker.managed": "dockerman", "com.klortek.rebbeca.ephemeral": "true"},
+            )
+        )
+        res = cleanup_ephemeral_container("user-app")
+        self.assertTrue(res["skipped_protected"])
 
 if __name__ == "__main__":
     unittest.main()

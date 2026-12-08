@@ -14,7 +14,7 @@
 
 ---
 
-**Rebbeca** (`v0.6.0`) consolidates the KLØRTEK cognitive core, deterministic verification queue, AST/SQLite continuous optimizer, typed extension contracts, assurance ledger, offline research/migration tools, recurring scheduler, and loopback HTTP status dashboard into a **single zero-dependency repository**.
+**Rebbeca** (`v0.6.1`) consolidates the KLØRTEK cognitive core, deterministic verification queue, AST/SQLite continuous optimizer, typed extension contracts, assurance ledger, offline research/migration tools, recurring scheduler, and loopback HTTP status dashboard into a **single zero-dependency repository**.
 
 It runs completely offline with **zero cloud accounts, zero telemetry, and zero third-party packages**.
 

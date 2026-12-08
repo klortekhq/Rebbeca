@@ -14,7 +14,7 @@
 
 ---
 
-**Rebbeca** (`v0.6.0`) integra en un **único repositorio sin dependencias externas** el núcleo cognitivo SQLite WAL + FTS5, la cola determinista de objetivos, el analizador y optimizador continuo AST/SQLite, los contratos tipados de extensiones, el registro de aseguramiento, el catálogo/migración offline, el planificador recurrente y la API/panel autenticado en loopback.
+**Rebbeca** (`v0.6.1`) integra en un **único repositorio sin dependencias externas** el núcleo cognitivo SQLite WAL + FTS5, la cola determinista de objetivos, el analizador y optimizador continuo AST/SQLite, los contratos tipados de extensiones, el registro de aseguramiento, el catálogo/migración offline, el planificador recurrente y la API/panel autenticado en loopback.
 
 Funciona completamente en local con **cero cuentas en la nube, cero telemetría y cero librerías de terceros**.
 
