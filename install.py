@@ -35,6 +35,7 @@ FILES = (
     "rebbeca/migration.py",
     "rebbeca/objectives.py",
     "rebbeca/optimizer.py",
+    "rebbeca/provider_auth.py",
     "rebbeca/research.py",
     "rebbeca/scheduler.py",
     "rebbeca/status_page.py",

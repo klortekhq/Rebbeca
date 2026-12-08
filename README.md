@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/rebbeca-logo.svg" alt="KLORTEK Rebbeca" width="420">
+  <img src="assets/rebbeca-logo.svg" alt="Rebbeca" width="420">
 </p>
 
-<h1 align="center">KLØRTEK Rebbeca</h1>
+<h1 align="center">Rebbeca</h1>
 
 <p align="center">
   <strong>Unified Self-Hosted Engineering Platform · Pure Python 3.11+ Standard Library · SQLite WAL + FTS5 · MIT License</strong><br>
@@ -14,13 +14,16 @@
 
 ---
 
-**Rebbeca** (`v0.3.0`) consolidates the KLØRTEK cognitive core, deterministic verification queue, AST/SQLite continuous optimizer, typed extension contracts, assurance ledger, offline research/migration tools, recurring scheduler, and loopback HTTP status dashboard into a **single zero-dependency repository**.
+**Rebbeca** (`v0.4.0`) consolidates the KLØRTEK cognitive core, deterministic verification queue, AST/SQLite continuous optimizer, typed extension contracts, assurance ledger, offline research/migration tools, recurring scheduler, and loopback HTTP status dashboard into a **single zero-dependency repository**.
 
 It runs completely offline with **zero cloud accounts, zero telemetry, and zero third-party packages**.
 
+
+- **Web UI Provider Logins (`serve-status`):** Configure provider API keys or trigger browser OAuth/device-code logins directly from the loopback Web UI (`rebbeca.provider_auth`) without CLI interaction.
+
 ---
 
-## Documentation Index
+## 
 
 | Guide | Purpose |
 | --- | --- |

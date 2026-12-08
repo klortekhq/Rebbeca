@@ -1,4 +1,4 @@
-"""End-to-end test suite for all 12 unified KLORTEK Rebbeca modules, SVG assets, CLI & API."""
+"""End-to-end test suite for all 13 unified Rebbeca modules, SVG assets, CLI & API."""
 import base64
 import json
 import secrets
@@ -32,7 +32,7 @@ from rebbeca.verification import verify_json
 
 class UnifiedRebbecaTests(unittest.TestCase):
     def test_01_version_brand_and_valid_svg_assets(self):
-        self.assertEqual(__version__, "0.3.0")
+        self.assertEqual(__version__, "0.4.0")
         for svg in ("assets/rebbeca-logo.svg", "assets/rebbeca-mark.svg"):
             p = ROOT / svg
             self.assertTrue(p.is_file())
@@ -143,9 +143,56 @@ class UnifiedRebbecaTests(unittest.TestCase):
                     urllib.request.urlopen(base_url + "/api/v1/objectives", timeout=5)
                 self.assertEqual(ctx.exception.code, 401)
                 auth = base64.b64encode(f"operator:{tok}".encode()).decode()
+                import re as _re
                 with urllib.request.urlopen(urllib.request.Request(base_url + "/", headers={"Authorization": f"Basic {auth}"}), timeout=5) as resp:
                     self.assertEqual(resp.status, 200)
-                    self.assertIn("Objetivos de Rebbeca", resp.read().decode())
+                    html_doc = resp.read().decode()
+                    self.assertIn("Objetivos de Rebbeca", html_doc)
+                    m_csrf = _re.search(r'name="csrf-token" content="([^"]+)"', html_doc)
+                    self.assertIsNotNone(m_csrf)
+                    csrf_tok = m_csrf.group(1)
+
+                with urllib.request.urlopen(urllib.request.Request(base_url + "/api/v1/auth/providers", headers={"Authorization": f"Basic {auth}"}), timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    pdata = json.loads(resp.read().decode())
+                    self.assertIn("codex_cli", pdata["providers"])
+
+                with self.assertRaises(urllib.error.HTTPError) as csrf_err:
+                    req_bad = urllib.request.Request(
+                        base_url + "/api/v1/auth/save-key",
+                        data=json.dumps({"provider": "gemini_api_key", "secret": "demo-value-123456"}).encode(),
+                        headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    urllib.request.urlopen(req_bad, timeout=5)
+                self.assertEqual(csrf_err.exception.code, 403)
+
+                req_save = urllib.request.Request(
+                    base_url + "/api/v1/auth/save-key",
+                    data=json.dumps({"provider": "gemini_api_key", "secret": "demo-value-123456"}).encode(),
+                    headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json", "X-Rebbeca-CSRF": csrf_tok},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_save, timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    saved = json.loads(resp.read().decode())
+                    self.assertTrue(saved["configured"])
+                    self.assertNotIn("demo-value-123456", json.dumps(saved))
+
+                req_del = urllib.request.Request(
+                    base_url + "/api/v1/auth/delete-key",
+                    data=json.dumps({"provider": "gemini_api_key"}).encode(),
+                    headers={"Authorization": f"Basic {auth}", "Content-Type": "application/json", "X-Rebbeca-CSRF": csrf_tok},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req_del, timeout=5) as resp:
+                    self.assertEqual(resp.status, 200)
+                    self.assertFalse(json.loads(resp.read().decode())["configured"])
+
+                readme_top = (ROOT / "README.md").read_text(encoding="utf-8")
+                self.assertIn('<h1 align="center">Rebbeca</h1>', readme_top)
+                self.assertNotIn("KLØRTEK Rebbeca", readme_top)
+                self.assertNotIn("Rebbeca logo", readme_top)
             finally:
                 proc.terminate()
                 proc.wait(timeout=5)

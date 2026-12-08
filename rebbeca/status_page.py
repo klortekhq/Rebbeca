@@ -1,15 +1,80 @@
-"""Self-contained read-only view of the local objective queue."""
+"""Self-contained view of the local objective queue and browser-based provider logins."""
 from html import escape
 
 from .objectives import list_recent
 
+APP_JS = r"""(function(){
+  const root = document.getElementById('auth-cards');
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+  if (!root) return;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  async function api(url, opts) {
+    const headers = {'Accept':'application/json', ...(opts && opts.headers ? opts.headers : {})};
+    if (opts && opts.method === 'POST') headers['X-Rebbeca-CSRF'] = csrf;
+    const r = await fetch(url, {credentials:'same-origin', cache:'no-store', ...opts, headers});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    return d;
+  }
+  async function load() {
+    const snap = await api('/api/v1/auth/providers');
+    const provs = snap.providers || {};
+    const sessions = snap.sessions || {};
+    root.innerHTML = Object.values(provs).map(p => {
+      if (p.kind === 'secret') {
+        return `<div class="card">
+          <div class="row-top"><strong>${esc(p.label)}</strong><span class="badge ${p.configured ? 'ok' : ''}">${p.configured ? 'Configured (' + esc(p.sha12) + ')' : 'Not set'}</span></div>
+          <form class="key-form" data-p="${esc(p.provider)}">
+            <input type="password" name="secret" placeholder="Enter credential" required autocomplete="new-password">
+            <button type="submit">Save</button>
+            ${p.configured ? `<button type="button" data-del="${esc(p.provider)}">Remove</button>` : ''}
+          </form>
+        </div>`;
+      }
+      const s = sessions[p.provider];
+      return `<div class="card">
+        <div class="row-top"><strong>${esc(p.label)}</strong><span class="badge ${p.installed ? 'ok' : ''}">${p.installed ? 'CLI available' : 'Optional CLI'}</span></div>
+        <div><button type="button" data-start="${esc(p.provider)}" ${p.installed ? '' : 'disabled'}>Sign in from browser</button></div>
+        ${s && s.status && s.status !== 'IDLE' ? `<div class="flow">
+          <span>${esc(s.status)}: ${esc(s.message || '')}</span>
+          ${s.auth_url ? `<a href="${esc(s.auth_url)}" target="_blank" rel="noopener noreferrer">Open login page</a>` : ''}
+          ${s.user_code ? `<code>${esc(s.user_code)}</code>` : ''}
+          ${s.needs_code_input && (s.status === 'STARTING' || s.status === 'WAITING_AUTH') ? `<form data-code="${esc(p.provider)}"><input type="text" name="code" placeholder="Authorization code" required><button type="submit">Submit</button></form>` : ''}
+        </div>` : ''}
+      </div>`;
+    }).join('');
+    root.querySelectorAll('.key-form').forEach(f => f.addEventListener('submit', async e => {
+      e.preventDefault();
+      await api('/api/v1/auth/save-key', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({provider:f.dataset.p, secret:f.elements.secret.value})});
+      load();
+    }));
+    root.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
+      await api('/api/v1/auth/delete-key', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({provider:b.dataset.del})});
+      load();
+    }));
+    root.querySelectorAll('[data-start]').forEach(b => b.addEventListener('click', async () => {
+      await api('/api/v1/auth/start', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({provider:b.dataset.start})});
+      setTimeout(load, 800);
+    }));
+    root.querySelectorAll('[data-code]').forEach(f => f.addEventListener('submit', async e => {
+      e.preventDefault();
+      await api('/api/v1/auth/submit-code', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({provider:f.dataset.code, code:f.elements.code.value})});
+      setTimeout(load, 600);
+    }));
+  }
+  load().catch(() => {});
+})();
+"""
 
-def render(core, language="es"):
+
+def render(core, language="es", csrf_token=""):
     if language == "es":
         heading, project, status, empty = "Objetivos de Rebbeca", "Proyecto", "Estado", "Aún no hay objetivos."
+        auth_heading = "Proveedores y credenciales (sin CLI)"
         states = {"pending": "Pendiente", "verified": "Verificado", "failed": "Fallido"}
     else:
         heading, project, status, empty = "Rebbeca objectives", "Project", "Status", "No objectives yet."
+        auth_heading = "Provider Logins & Credentials (Web UI)"
         states = {"pending": "Pending", "verified": "Verified", "failed": "Failed"}
     rows = "".join(
         f'<tr><td><code>{escape(row["id"])}</code></td><td>{escape(row["project"])}</td>'
@@ -19,18 +84,30 @@ def render(core, language="es"):
                f'<thead><tr><th scope="col">ID</th><th scope="col">{project}</th>'
                f'<th scope="col">{status}</th></tr></thead><tbody>{rows}</tbody></table></div>'
                if rows else f"<p>{empty}</p>")
+    csrf_meta = f'<meta name="csrf-token" content="{escape(csrf_token)}">\n' if csrf_token else ""
+    auth_block = f'<section aria-label="{auth_heading}"><h2>{auth_heading}</h2><div id="auth-cards" class="grid"></div></section>\n' if csrf_token else ""
+    script_tag = '<script src="/app.js" defer></script>\n' if csrf_token else ""
     return f"""<!doctype html>
 <html lang="{language}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{heading}</title>
+{csrf_meta}<title>{heading}</title>
 <style>
 :root {{ color-scheme: light dark; font-family: system-ui, sans-serif }}
 body {{ max-width: 62rem; margin: auto; padding: 1.5rem; line-height: 1.5 }}
 .table {{ overflow: auto }} table {{ border-collapse: collapse; width: 100% }}
 th, td {{ text-align: left; padding: .65rem; border-bottom: 1px solid GrayText }}
 code {{ word-break: break-all }}
+.grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .8rem; margin-top: .8rem }}
+.card {{ border: 1px solid GrayText; border-radius: 8px; padding: .85rem; display: flex; flex-direction: column; gap: .6rem }}
+.row-top {{ display: flex; justify-content: space-between; align-items: center; gap: .5rem }}
+.badge {{ font-size: .8rem; padding: .1rem .5rem; border-radius: 999px; border: 1px solid GrayText }}
+.badge.ok {{ border-color: #2ea043 }}
+.flow {{ display: flex; flex-direction: column; gap: .4rem; font-size: .85rem }}
+form {{ display: flex; gap: .4rem; flex-wrap: wrap }}
+input {{ flex: 1 1 120px; min-width: 0; padding: .35rem .5rem }}
+button {{ padding: .35rem .65rem; cursor: pointer }}
 </style>
-<main><h1>{heading}</h1>{content}</main>
-</html>
+<main><h1>{heading}</h1>{content}{auth_block}</main>
+{script_tag}</html>
 """

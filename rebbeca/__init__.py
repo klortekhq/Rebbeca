@@ -1,6 +1,6 @@
-"""KLORTEK Rebbeca unified self-hosted engineering platform."""
+"""Rebbeca unified self-hosted engineering platform."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __all__ = [
     "__version__",
     "assurance",
@@ -10,6 +10,7 @@ __all__ = [
     "migration",
     "objectives",
     "optimizer",
+    "provider_auth",
     "research",
     "scheduler",
     "status_page",

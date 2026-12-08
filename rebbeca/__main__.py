@@ -1,4 +1,4 @@
-"""KLORTEK Rebbeca CLI: memory core, verification, optimizer, assurance, research & loopback dashboard."""
+"""Rebbeca CLI: memory core, verification, optimizer, assurance, research & loopback dashboard."""
 import argparse
 from contextlib import closing
 import json
@@ -45,7 +45,7 @@ def project_id(value):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="KLORTEK Rebbeca CLI")
+    parser = argparse.ArgumentParser(description="Rebbeca CLI")
     parser.add_argument("--data-dir", required=True)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("health")

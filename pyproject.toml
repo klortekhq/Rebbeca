@@ -3,8 +3,8 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "klortek-rebbeca"
-version = "0.3.0"
+name = "rebbeca"
+version = "0.4.0"
 description = "Unified self-hosted Rebbeca platform: SQLite WAL + FTS5 cognitive memory, AST/SQLite optimizer, assurance, research catalog, offline migration, and loopback status API."
 readme = "README.md"
 license = {text = "MIT"}
@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 authors = [
   {name = "KLORTEK HQ"}
 ]
-keywords = ["rebbeca", "klortek", "sqlite", "fts5", "optimizer", "verification", "self-hosted"]
+keywords = ["rebbeca", "sqlite", "fts5", "optimizer", "verification", "self-hosted"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",

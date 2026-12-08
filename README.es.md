@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/rebbeca-logo.svg" alt="KLORTEK Rebbeca" width="420">
+  <img src="assets/rebbeca-logo.svg" alt="Rebbeca" width="420">
 </p>
 
-<h1 align="center">KLØRTEK Rebbeca</h1>
+<h1 align="center">Rebbeca</h1>
 
 <p align="center">
   <strong>Plataforma Unificada Autohospedada · Python 3.11+ Biblioteca Estándar · SQLite WAL + FTS5 · Licencia MIT</strong><br>
@@ -14,9 +14,12 @@
 
 ---
 
-**Rebbeca** (`v0.3.0`) integra en un **único repositorio sin dependencias externas** el núcleo cognitivo SQLite WAL + FTS5, la cola determinista de objetivos, el analizador y optimizador continuo AST/SQLite, los contratos tipados de extensiones, el registro de aseguramiento, el catálogo/migración offline, el planificador recurrente y la API/panel autenticado en loopback.
+**Rebbeca** (`v0.4.0`) integra en un **único repositorio sin dependencias externas** el núcleo cognitivo SQLite WAL + FTS5, la cola determinista de objetivos, el analizador y optimizador continuo AST/SQLite, los contratos tipados de extensiones, el registro de aseguramiento, el catálogo/migración offline, el planificador recurrente y la API/panel autenticado en loopback.
 
 Funciona completamente en local con **cero cuentas en la nube, cero telemetría y cero librerías de terceros**.
+
+
+- **Logins de proveedores desde la interfaz web (`serve-status`):** Guarda claves o inicia sesión OAuth/Device-Code directamente desde el navegador (`rebbeca.provider_auth`) sin usar CLI.
 
 ---
 
