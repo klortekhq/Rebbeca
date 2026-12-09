@@ -5,36 +5,38 @@
 <h1 align="center">Rebbeca</h1>
 
 <p align="center">
-  <strong>Unified Self-Hosted Engineering Platform · Pure Python 3.11+ Standard Library · SQLite WAL + FTS5 · MIT License</strong><br>
+  <strong>Universal Self-Hosted Autonomous Engineering Platform · Pure Python 3.11+ Standard Library · Cross-Platform (Linux, Windows, macOS, Containers) · SQLite WAL + FTS5 · MIT License</strong><br>
   <a href="README.es.md">Leer en español (es-ES)</a> ·
   <a href="docs/GETTING_STARTED.md">Getting Started</a> ·
+  <a href="docs/COMPATIBILITY_MATRIX.md">Compatibility Matrix</a> ·
   <a href="docs/CLI_AND_API.md">CLI &amp; API Reference</a> ·
   <a href="docs/DEPLOYMENT.md">Deployment</a>
 </p>
 
 ---
 
-**Rebbeca** (`v0.6.1`) consolidates the KLØRTEK cognitive core, deterministic verification queue, AST/SQLite continuous optimizer, typed extension contracts, assurance ledger, offline research/migration tools, recurring scheduler, and loopback HTTP status dashboard into a **single zero-dependency repository**.
+**Rebbeca** (`v0.7.0`) is a portable, hardware-adaptive autonomous engineering platform built on Python's standard library and SQLite WAL + FTS5. It runs offline with **zero cloud accounts, zero telemetry by default, zero third-party packages, and zero environment-specific assumptions**.
 
-It runs completely offline with **zero cloud accounts, zero telemetry, and zero third-party packages**.
-
-
-- **Autonomous Model, Variant & Reasoning Effort Selection (`rebbeca.model_selector`):** Dynamically picks model family, variant (`economy`/`balanced`/`flagship`), and internal reasoning effort (`low`..`max` / Gemini `thinkingBudget`) by stage, complexity, retry/RCA escalation, and quota headroom.
-- **Specialized Single-Purpose Agents (`rebbeca.agents`):** Create and run dedicated task-focused agents alongside the general coordinator, each with isolated conversation history and effort controls.
-- **Web UI Provider Logins (`serve-status`):** Configure provider API keys or trigger browser OAuth/device-code logins directly from the loopback Web UI (`rebbeca.provider_auth`) without CLI interaction.
+### Universal Portability Highlights (`v0.7.0`)
+- **Portable Configuration & Storage (`rebbeca.config`):** Clean separation of `data_dir`, `models_dir`, `workspace_dir`, `backups_dir`, and `cache_dir` using platform-native defaults (`XDG_DATA_HOME`, `%LOCALAPPDATA%`, macOS `Application Support`), environment overrides (`REBBECA_*`), and versioned config migrations.
+- **Automatic Hardware Discovery & Adaptive Profiles (`rebbeca.hardware`):** Probes OS, distro/container/WSL environment, CPU architecture & SIMD (`AVX2`, `AVX-512`, `NEON`), RAM, GPUs (`NVIDIA`, `AMD`, `Intel`, `Apple Silicon`), NPUs, and derives one of 8 safe resource profiles (`ultra_light` through `distributed`).
+- **Backend-Neutral Local Inference (`rebbeca.local_llm`):** Discovers native inference kernels (`llama.cpp`, `ik_llama.cpp`, `mistral.rs`, `Candle`, `MLX`, `ONNX Runtime GenAI`, `OpenVINO`, `TensorRT-LLM`, `bitnet.cpp`, `llamafile`) and serving frameworks (`Ollama`, `LocalAI`, `vLLM`, `SGLang`), exposes the stable `local-default` alias, verifies GGUF SHA-256 checksums, and blocks non-loopback substitution in offline mode.
+- **Universal Protected Workloads & Lifecycle (`rebbeca.lifecycle`):** Protects user-defined essential services (`media_server`, `database`, `storage`, `game`, etc.), generates non-privileged service units (`systemd`, `launchd`, Windows Task Scheduler, Docker/Podman Compose, Unraid boot), and provides SHA-256-verified online upgrade snapshots and atomic rollback.
+- **Optional Zero-Footprint Integrations (`rebbeca.extensions`):** Built-in contracts for Telegram, GitHub, GitLab, MCP, Docker/Podman, media servers, and external AI providers—all **disabled by default** with strict permission boundaries (no host Docker socket).
 
 ---
 
-## 
+## Documentation Index
 
 | Guide | Purpose |
 | --- | --- |
 | [Getting Started (EN)](docs/GETTING_STARTED.md) | Install and run your first verified workflow from zero |
 | [Guía de Inicio (ES)](docs/GUIA_INICIO.md) | Guía completa paso a paso en español (es-ES) |
-| [CLI, HTTP API & Python SDK](docs/CLI_AND_API.md) | All CLI subcommands, HTTP API routes, and all 12 Python modules |
-| [Architecture & Security Model](docs/ARCHITECTURE.md) | Unified architecture, SQLite WAL + FTS5 schema, optimizer & capability guards |
-| [Self-Hosted Deployment](docs/DEPLOYMENT.md) | Production Linux layout (`/opt/rebbeca`, `/var/lib/rebbeca`), `systemd`, Docker & backups |
-| [Troubleshooting & FAQ](docs/TROUBLESHOOTING.md) | Exact resolutions for permissions, FTS5, `operator.token`, and locks |
+| [Compatibility Matrix](docs/COMPATIBILITY_MATRIX.md) | OS, hardware, profile, and inference backend support matrix |
+| [Extensions & Integrations](docs/EXTENSIONS.md) | Optional integrations and strict permission boundaries |
+| [Upgrades & Recovery](docs/UPGRADE_AND_RECOVERY.md) | Online backup snapshots, verification & atomic rollback |
+| [CLI, HTTP API & Python SDK](docs/CLI_AND_API.md) | CLI subcommands, loopback HTTP API routes & Python modules |
+| [Self-Hosted Deployment](docs/DEPLOYMENT.md) | Native Linux, Unraid, Windows, macOS, Docker & backups |
 
 ---
 
@@ -45,63 +47,31 @@ It runs completely offline with **zero cloud accounts, zero telemetry, and zero 
 ```sh
 git clone https://github.com/klortekhq/Rebbeca.git
 cd Rebbeca
-python3 examples/quickstart.py
+python examples/quickstart.py
 ```
 
-`examples/quickstart.py` exercises `health`, `register`, `verify-json`, `submit`, `run-next`, `objectives`, `status-html`, `CognitiveCore` (FTS5 + `consistent_backup`), `optimizer.analyze_directory`, `assurance.AssuranceEngine`, `research.ResearchCatalog`, and `extensions` in an isolated temp directory.
-
-### Option B — Full manual CLI walkthrough
+### Option B — Universal Installation & Hardware Discovery
 
 ```sh
-DATA="$(mktemp -d)"
-chmod 0700 "$DATA"
+# Dry-run 14-step hardware & storage inspection (zero system mutations)
+python install.py --dry-run --json ./rebbeca-stage
 
-python3 -m rebbeca --data-dir "$DATA" health
-python3 -m rebbeca --data-dir "$DATA" register example
-printf '{"enabled":true,"service":"example"}\n' > "$DATA/projects/example/settings.json"
-python3 -m rebbeca --data-dir "$DATA" verify-json example settings.json enabled
-python3 -m rebbeca --data-dir "$DATA" submit example settings.json enabled
-python3 -m rebbeca --data-dir "$DATA" run-next
-python3 -m rebbeca --data-dir "$DATA" analyze ./rebbeca
-python3 -m rebbeca --data-dir "$DATA" extensions
-python3 -m rebbeca --data-dir "$DATA" status-html --lang en > "$DATA/status.html"
-```
+# Install into a clean application directory and initialize storage
+python install.py ./rebbeca-app --init-db --offline
 
-### Option C — Loopback HTTP Status Dashboard & API
-
-```sh
-(umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(32))' > "$DATA/operator.token")
-python3 -m rebbeca --data-dir "$DATA" serve-status --port 8765 --lang en
-```
-
-```sh
-curl -sS -u "operator:$(cat "$DATA/operator.token")" http://127.0.0.1:8765/api/v1/objectives
+# Inspect detected hardware, adaptive profile & recommended local-default model
+python -m rebbeca hardware
+python -m rebbeca profile
+python -m rebbeca local-llm
+python -m rebbeca doctor
 ```
 
 ---
 
-## Included Unified Modules (`rebbeca/`)
+## Voluntary Support
 
-| Module | Capability |
-| --- | --- |
-| `rebbeca.cognitive_core` | SQLite WAL + FTS5 6-type memory, scope governance, secret redaction, Tier-0 policy validator, online `consistent_backup` |
-| `rebbeca.objectives` | `flock`-protected local objective queue (`submit`, `run_next`, crash-resumable state) |
-| `rebbeca.verification` | Descriptor-safe (`O_NOFOLLOW`) SHA-256 JSON contract verification |
-| `rebbeca.optimizer` | AST complexity/duplicate/polling/security scanner, SQLite `EXPLAIN QUERY PLAN` profiler, tech ROI gate, `OptimizationLedger` |
-| `rebbeca.extensions` | Typed `ExtensionContract`, `ExtensionRegistry`, and monotonic `narrow_capabilities` |
-| `rebbeca.identity` | Canonical portfolio & consolidated component alias resolution |
-| `rebbeca.assurance` | Atomic SHA-256 verification observation ledger |
-| `rebbeca.research` | Reference provenance catalog & `0444` read-only quarantine |
-| `rebbeca.migration` | Offline Base64/JSON-to-SQLite migration preserving SHA-256 integrity |
-| `rebbeca.scheduler` | SQLite-backed deterministic interval scheduler |
-| `rebbeca.agents` | Dedicated specialized agents with isolated SQLite threads, instructions, and effort preferences |
-| `rebbeca.model_selector` | Autonomous dynamic model, variant, internal reasoning effort & quota-pacing selector |
-| `rebbeca.status_page` / `status_server` | Accessible HTML5 generator & authenticated `127.0.0.1` HTTP API |
+If Rebbeca helps your engineering workflow, optional support is available via `.github/FUNDING.yml` (`klortekhq` on Buy Me a Coffee). Core offline functionality never requires payment or external accounts.
 
----
+## License & Notice
 
-## Support the Project
-
-[![Support Rebbeca on Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-klortekhq-FFDD00?style=flat&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/klortekhq)
-
-Buy Me a Coffee is the official KLØRTEK channel for voluntary donations. Contributions support ongoing open-source development, new features, documentation, security improvements, and long-term sustainability. Rebbeca remains free and open source under the [MIT License](LICENSE). Contributions are optional and have no effect on access to features.
+MIT License — see [LICENSE](LICENSE), [NOTICE](NOTICE), and [SECURITY.md](SECURITY.md).

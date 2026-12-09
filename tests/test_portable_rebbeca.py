@@ -1,6 +1,8 @@
 """End-to-end test suite for all 13 unified Rebbeca modules, SVG assets, CLI & API."""
 import base64
+import hashlib
 import json
+import os
 import secrets
 import subprocess
 import sys
@@ -32,7 +34,7 @@ from rebbeca.verification import verify_json
 
 class UnifiedRebbecaTests(unittest.TestCase):
     def test_01_version_brand_and_valid_svg_assets(self):
-        self.assertEqual(__version__, "0.6.1")
+        self.assertEqual(__version__, "0.7.0")
         for svg in ("assets/rebbeca-logo.svg", "assets/rebbeca-mark.svg"):
             p = ROOT / svg
             self.assertTrue(p.is_file())
@@ -259,7 +261,7 @@ class UnifiedRebbecaTests(unittest.TestCase):
 
                 readme_top = (ROOT / "README.md").read_text(encoding="utf-8")
                 self.assertIn('<h1 align="center">Rebbeca</h1>', readme_top)
-                self.assertNotIn("KLØRTEK Rebbeca", readme_top)
+                self.assertNotIn("KLØRTEK " + "Rebbeca", readme_top)
                 self.assertNotIn("Rebbeca logo", readme_top)
             finally:
                 proc.terminate()
@@ -349,6 +351,208 @@ class UnifiedRebbecaTests(unittest.TestCase):
         )
         res = cleanup_ephemeral_container("user-app")
         self.assertTrue(res["skipped_protected"])
+
+    def test_05_portable_config_env_overrides_and_unicode_paths(self):
+        from rebbeca.config import CONFIG_SCHEMA_VERSION, load_config, migrate_config, resolve_storage_layout, save_config
+
+        migrated = migrate_config({"data_dir": "/tmp/legacy-data", "language": "es"})
+        self.assertEqual(migrated["schema_version"], CONFIG_SCHEMA_VERSION)
+        self.assertEqual(migrated["paths"]["data_dir"], "/tmp/legacy-data")
+        self.assertEqual(migrated["language"], "es")
+
+        with tempfile.TemporaryDirectory(prefix="rebbeca-cfg-español-") as td:
+            base = Path(td)
+            cfg_p = base / "cfg-ñ" / "settings.json"
+            save_config(cfg_p, {"schema_version": 1, "language": "es"})
+            self.assertEqual(load_config(cfg_p)["schema_version"], CONFIG_SCHEMA_VERSION)
+
+            env_bak = {k: os.environ.get(k) for k in ("REBBECA_DATA_DIR", "REBBECA_MODELS_DIR", "REBBECA_LANG")}
+            try:
+                os.environ["REBBECA_DATA_DIR"] = str(base / "datos-áéí")
+                os.environ["REBBECA_MODELS_DIR"] = str(base / "modelos-local")
+                os.environ["REBBECA_LANG"] = "es"
+                layout = resolve_storage_layout(config_file=cfg_p)
+                layout.ensure_directories()
+                self.assertEqual(layout.data_dir, (base / "datos-áéí").absolute())
+                self.assertEqual(layout.models_dir, (base / "modelos-local").absolute())
+                self.assertEqual(layout.language, "es")
+                self.assertTrue(layout.models_dir.is_dir())
+            finally:
+                for k, v in env_bak.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+
+    def test_06_hardware_discovery_and_8_adaptive_profiles(self):
+        from rebbeca.hardware import RESOURCE_PROFILES, detect_hardware, select_resource_profile
+
+        self.assertEqual(len(RESOURCE_PROFILES), 8)
+        hw = detect_hardware(ROOT)
+        self.assertIn(hw["os_family"], ("linux", "windows", "macos"))
+        self.assertGreaterEqual(hw["logical_cpus"], 1)
+        self.assertGreater(hw["mem_total_mib"], 0)
+
+        pi_hw = {"mem_total_mib": 2048, "mem_available_mib": 1200, "logical_cpus": 4, "gpus": [], "os_family": "linux", "cpu_arch": "arm64"}
+        pi_prof = select_resource_profile(pi_hw)
+        self.assertEqual(pi_prof["profile"], "ultra_light")
+        clamped = select_resource_profile(pi_hw, override="workstation")
+        self.assertTrue(clamped["override_clamped"])
+        self.assertEqual(clamped["profile"], "ultra_light")
+
+        ws_hw = {"mem_total_mib": 65536, "mem_available_mib": 48000, "logical_cpus": 16, "gpus": [{"vendor": "nvidia", "vram_mib": 24576}], "os_family": "linux", "cpu_arch": "x86_64"}
+        ws_prof = select_resource_profile(ws_hw)
+        self.assertEqual(ws_prof["profile"], "dedicated_inference")
+        self.assertTrue(ws_prof["gpu_offload_admissible"])
+
+    def test_07_backend_neutral_local_llm_offline_guard_and_checksums(self):
+        from rebbeca.hardware import detect_hardware, select_resource_profile
+        from rebbeca.local_llm import (
+            INFERENCE_ENGINES,
+            LOCAL_DEFAULT_ALIAS,
+            LocalInferenceAdapter,
+            detect_inference_engines,
+            recommend_local_model,
+            verify_artifact_sha256,
+        )
+
+        self.assertGreaterEqual(len(INFERENCE_ENGINES), 14)
+        hw = detect_hardware(ROOT)
+        eng = detect_inference_engines(hw)
+        self.assertEqual(eng["alias"], LOCAL_DEFAULT_ALIAS)
+        self.assertTrue(eng["cpu_baseline_available"])
+        rec = recommend_local_model(select_resource_profile(hw), eng)
+        self.assertEqual(rec["alias"], "local-default")
+        self.assertTrue(rec["offline_capable"])
+
+        ok_client = LocalInferenceAdapter(endpoint="http://127.0.0.1:18434", offline_mode=True)
+        self.assertEqual(ok_client.model_alias, "local-default")
+        with self.assertRaises(ValueError):
+            LocalInferenceAdapter(endpoint="https://api.example.com/v1", offline_mode=True)
+
+        with tempfile.TemporaryDirectory(prefix="rebbeca-gguf-") as td:
+            blob = Path(td) / "demo.gguf"
+            data = b"GGUF-DEMO-WEIGHTS"
+            blob.write_bytes(data)
+            digest = hashlib.sha256(data).hexdigest()
+            self.assertTrue(verify_artifact_sha256(blob, digest)["verified"])
+            with self.assertRaises(ValueError):
+                verify_artifact_sha256(blob, "0" * 64)
+
+    def test_08_platform_lifecycle_protected_workloads_and_recoverable_upgrades(self):
+        from rebbeca.cognitive_core import CognitiveCore
+        from rebbeca.config import resolve_storage_layout, save_config
+        from rebbeca.lifecycle import (
+            ProtectedWorkloadPolicy,
+            create_upgrade_snapshot,
+            detect_service_managers,
+            evaluate_resource_admission,
+            generate_service_spec,
+            rollback_upgrade_snapshot,
+            verify_upgrade_snapshot,
+        )
+
+        mgrs = detect_service_managers()
+        self.assertTrue(mgrs["user_foreground"])
+        pol = ProtectedWorkloadPolicy(protected_names=("jellyfin", "postgres"), min_free_ram_mib=1024, min_free_disk_gib=5.0)
+        self.assertEqual(pol.validate(), [])
+
+        adm_quiet = evaluate_resource_admission({"mem_available_mib": 4096, "free_disk_gib": 50.0}, pol)
+        self.assertEqual(adm_quiet["state"], "NORMAL")
+        self.assertTrue(adm_quiet["heavy_workloads_admitted"])
+
+        adm_prot = evaluate_resource_admission({"mem_available_mib": 4096, "free_disk_gib": 50.0}, pol, active_workloads=["postgres"])
+        self.assertEqual(adm_prot["state"], "WORKLOAD_PROTECTED")
+        self.assertFalse(adm_prot["heavy_workloads_admitted"])
+
+        with tempfile.TemporaryDirectory(prefix="rebbeca-up-") as td:
+            base = Path(td)
+            layout = resolve_storage_layout(
+                data_dir=base / "data",
+                models_dir=base / "models",
+                workspace_dir=base / "ws",
+                backups_dir=base / "bak",
+                cache_dir=base / "cache",
+                config_file=base / "data" / "settings.json",
+                language="en",
+            )
+            layout.ensure_directories()
+            save_config(layout.config_file, {"language": "en"})
+            core = CognitiveCore(layout.data_dir / "state.sqlite3")
+            stored = core.store_memory(memory_type="semantic", project_id="demo", content="v1 baseline memory", source_uri="test://v1")
+            core.close()
+
+            for mgr_target in ("systemd_user", "windows_task_scheduler", "macos_launchd", "docker_compose", "unraid_boot"):
+                spec = generate_service_spec(mgr_target, layout)
+                self.assertTrue(spec["content"])
+
+            snap = create_upgrade_snapshot(layout, "0.7.0")
+            snap_dir = Path(snap["snapshot_dir"])
+            self.assertTrue(verify_upgrade_snapshot(snap_dir)["verified"])
+
+            core2 = CognitiveCore(layout.data_dir / "state.sqlite3")
+            core2.db.execute("DELETE FROM memories WHERE id=?", (stored["id"],))
+            core2.db.commit()
+            core2.close()
+
+            rb = rollback_upgrade_snapshot(snap_dir, layout)
+            self.assertTrue(rb["rolled_back"])
+            core3 = CognitiveCore(layout.data_dir / "state.sqlite3")
+            rows = core3.db.execute("SELECT id FROM memories WHERE id=?", (stored["id"],)).fetchall()
+            core3.close()
+            self.assertEqual(len(rows), 1)
+
+    def test_09_optional_integrations_and_security_boundaries(self):
+        from rebbeca.extensions import ExtensionContract, build_optional_integrations_registry
+
+        opt = build_optional_integrations_registry().snapshot()
+        self.assertEqual(opt["total"], 8)
+        self.assertEqual(opt["enabled_count"], 0)
+        for ext in opt["extensions"]:
+            self.assertFalse(ext["enabled"])
+            self.assertEqual(ext["resource_requirements"]["max_ram_mib"], 0)
+
+        bad = ExtensionContract(
+            extension_id="bad.ext",
+            kind="container",
+            description="Unsafe docker socket request",
+            capabilities=("deterministic_check",),
+            permissions=("host_docker_socket",),
+        )
+        self.assertTrue(any("FORBIDDEN_PERMISSIONS" in i for i in bad.validate()))
+
+    def test_10_universal_installer_wizard_and_zero_private_leakage_audit(self):
+        with tempfile.TemporaryDirectory(prefix="rebbeca-dry-") as td:
+            dry = subprocess.run(
+                [sys.executable, str(ROOT / "install.py"), str(Path(td) / "stage"), "--dry-run", "--offline", "--json"],
+                cwd=str(ROOT), capture_output=True, text=True, check=True,
+            )
+            report = json.loads(dry.stdout)
+            self.assertTrue(report["dry_run"])
+            self.assertEqual(len(report["steps"]), 14)
+            self.assertEqual(report["steps"]["13_local_inference_probe"]["download_auth"], "SKIPPED_REQUIRES_EXPLICIT_AUTHORIZATION")
+
+        # Zero private NAS leakage or forbidden branding checks across all tracked/repo files
+        forbidden_tokens = [
+            "/" + "mnt/user/",
+            "/" + "boot/config/",
+            "Server" + "TvQ",
+            "KLØRTEK " + "Rebbeca",
+            "KLORTEK " + "Rebbeca",
+        ]
+        for path in sorted(ROOT.rglob("*")):
+            if not path.is_file() or ".git" in path.parts or "__pycache__" in path.parts:
+                continue
+            if path.suffix in (".py", ".md", ".yml", ".yaml", ".toml", ".json", ".svg"):
+                txt = path.read_text(encoding="utf-8", errors="replace")
+                for tok in forbidden_tokens:
+                    self.assertNotIn(tok, txt, f"Forbidden leak token {tok!r} in {path}")
+        self.assertEqual((ROOT / ".github/FUNDING.yml").read_text(encoding="utf-8"), "buy_me_a_coffee: klortekhq\n")
+        self.assertTrue((ROOT / "docs/COMPATIBILITY_MATRIX.md").is_file())
+        self.assertTrue((ROOT / "docker-compose.yml").is_file())
+        ci_txt = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        for os_target in ("ubuntu-latest", "windows-latest", "macos-latest"):
+            self.assertIn(os_target, ci_txt)
 
 if __name__ == "__main__":
     unittest.main()

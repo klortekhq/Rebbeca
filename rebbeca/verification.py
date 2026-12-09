@@ -14,19 +14,27 @@ def verify_json(core, directory, project, fixture, required_key, *, task_id=None
     relative = PurePosixPath(fixture)
     if relative.is_absolute() or not relative.parts or ".." in relative.parts:
         raise ValueError("Use a regular file inside the registered project.")
-    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    with ExitStack() as cleanup:
-        fd = os.open(directory, flags)
-        cleanup.callback(os.close, fd)
-        for part in ("projects", project, *relative.parts[:-1]):
-            fd = os.open(part, flags, dir_fd=fd)
+    if os.name == "posix" and hasattr(os, "O_DIRECTORY"):
+        flags = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_NOFOLLOW", 0)
+        with ExitStack() as cleanup:
+            fd = os.open(directory, flags)
             cleanup.callback(os.close, fd)
-        fd = os.open(relative.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
-        with os.fdopen(fd, "rb") as stream:
-            info = os.fstat(stream.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                raise ValueError("Use a regular file inside the registered project.")
-            raw = stream.read(1024 * 1024 + 1)
+            for part in ("projects", project, *relative.parts[:-1]):
+                fd = os.open(part, flags, dir_fd=fd)
+                cleanup.callback(os.close, fd)
+            fd = os.open(relative.name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), dir_fd=fd)
+            with os.fdopen(fd, "rb") as stream:
+                info = os.fstat(stream.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise ValueError("Use a regular file inside the registered project.")
+                raw = stream.read(1024 * 1024 + 1)
+    else:
+        from pathlib import Path as _Path
+        proj_root = (_Path(directory) / "projects" / project).resolve()
+        candidate = (proj_root / _Path(*relative.parts)).resolve()
+        if candidate.is_symlink() or not candidate.is_relative_to(proj_root) or not candidate.is_file():
+            raise ValueError("Use a regular file inside the registered project.")
+        raw = candidate.read_bytes()[: 1024 * 1024 + 1]
     if len(raw) > 1024 * 1024:
         raise ValueError("The JSON fixture exceeds 1 MiB.")
     digest = hashlib.sha256(raw).hexdigest()

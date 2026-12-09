@@ -4,21 +4,24 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rebbeca"
-version = "0.6.1"
-description = "Unified self-hosted Rebbeca platform: SQLite WAL + FTS5 cognitive memory, AST/SQLite optimizer, assurance, research catalog, offline migration, and loopback status API."
+version = "0.7.0"
+description = "Universal cross-platform self-hosted autonomous engineering platform: SQLite WAL + FTS5 cognitive core, hardware-adaptive local inference, resource protection, and recoverable upgrades."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.11"
 authors = [
   {name = "KLORTEK HQ"}
 ]
-keywords = ["rebbeca", "sqlite", "fts5", "optimizer", "verification", "self-hosted"]
+keywords = ["rebbeca", "autonomous-engineering", "local-llm", "sqlite", "fts5", "cross-platform", "self-hosted"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
   "Intended Audience :: System Administrators",
   "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
   "Operating System :: POSIX :: Linux",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: MacOS :: MacOS X",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",

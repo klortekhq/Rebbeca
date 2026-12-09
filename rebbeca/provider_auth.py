@@ -61,7 +61,7 @@ class ProviderAuthManager:
         fd, tmp = tempfile.mkstemp(prefix=f".{target.name}.", dir=target.parent)
         try:
             with os.fdopen(fd, "wb") as stream:
-                os.fchmod(stream.fileno(), 0o600)
+                if hasattr(os, 'fchmod'): os.fchmod(stream.fileno(), 0o600)
                 stream.write((clean + "\n").encode("ascii"))
                 stream.flush()
                 os.fsync(stream.fileno())
@@ -86,7 +86,7 @@ class ProviderAuthManager:
             updated_at = 0
             if path.is_file() and not path.is_symlink():
                 info = path.stat()
-                if stat.S_IMODE(info.st_mode) == 0o600 and info.st_size > 0:
+                if ((os.name != 'posix') or stat.S_IMODE(info.st_mode) == 0o600) and info.st_size > 0:
                     raw = path.read_bytes().strip()
                     if raw:
                         configured = True

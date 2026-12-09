@@ -17,12 +17,18 @@ from .status_page import APP_JS, render
 
 def expected_authorization(directory):
     path = directory / "operator.token"
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    if path.is_symlink():
+        raise ValueError("operator.token must not be a symbolic link.")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(path, flags)
     with os.fdopen(fd, "rb") as stream:
         info = os.fstat(stream.fileno())
-        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
-                or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600):
-            raise ValueError("operator.token must be a regular file owned by the operator with mode 0600.")
+        if os.name == "posix":
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                    or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600):
+                raise ValueError("operator.token must be a regular file owned by the operator with mode 0600.")
+        elif not stat.S_ISREG(info.st_mode):
+            raise ValueError("operator.token must be a regular file.")
         raw = stream.read(130).strip()
     if not re.fullmatch(rb"[A-Za-z0-9_-]{32,128}", raw):
         raise ValueError("operator.token must contain a random URL-safe token of at least 32 characters.")
