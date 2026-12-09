@@ -1,4 +1,4 @@
-"""Rebbeca CLI: memory core, verification, optimizer, assurance, research & loopback dashboard."""
+"""Rebbeca CLI: portable core, hardware discovery, local-default LLM, lifecycle & loopback dashboard."""
 import argparse
 from contextlib import closing
 import json
@@ -9,7 +9,19 @@ import stat
 
 from .assurance import AssuranceEngine
 from .cognitive_core import CognitiveCore
-from .extensions import build_default_registry
+from .config import resolve_storage_layout
+from .extensions import build_default_registry, build_optional_integrations_registry
+from .hardware import detect_hardware, select_resource_profile
+from .lifecycle import (
+    ProtectedWorkloadPolicy,
+    create_upgrade_snapshot,
+    detect_service_managers,
+    evaluate_resource_admission,
+    generate_service_spec,
+    rollback_upgrade_snapshot,
+    verify_upgrade_snapshot,
+)
+from .local_llm import detect_inference_engines, recommend_local_model
 from .model_selector import get_selection_policy_snapshot, select_model_strategy
 from .objectives import init_queue, list_recent, run_next, submit
 from .optimizer import analyze_directory
@@ -25,17 +37,22 @@ def data_root(value):
     source = Path(__file__).resolve().parents[1]
     if directory.resolve() != directory or directory.is_relative_to(source):
         raise ValueError("Use a dedicated data directory outside the source tree.")
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    mode = 0o700 if os.name == "posix" else 0o755
+    directory.mkdir(mode=mode, parents=True, exist_ok=True)
     metadata = directory.stat()
-    if metadata.st_uid != os.getuid() or stat.S_IMODE(metadata.st_mode) != 0o700:
+    if os.name == "posix" and (metadata.st_uid != os.getuid() or stat.S_IMODE(metadata.st_mode) != 0o700):
         raise ValueError("The data directory must belong to this user and have mode 0700.")
     db = directory / "state.sqlite3"
     for suffix in ("", "-wal", "-shm", "-journal"):
         file = Path(str(db) + suffix)
-        if file.is_symlink() or (file.exists() and (
-            not file.is_file() or file.stat().st_nlink != 1 or file.stat().st_uid != os.getuid()
-        )):
+        if file.is_symlink():
             raise ValueError("The data directory contains an unsafe database file.")
+        if file.exists():
+            st = file.stat()
+            if not file.is_file():
+                raise ValueError("The data directory contains an unsafe database file.")
+            if os.name == "posix" and (st.st_nlink != 1 or st.st_uid != os.getuid()):
+                raise ValueError("The data directory contains an unsafe database file.")
     return directory
 
 
@@ -47,7 +64,14 @@ def project_id(value):
 
 def main():
     parser = argparse.ArgumentParser(description="Rebbeca CLI")
-    parser.add_argument("--data-dir", required=True)
+    parser.add_argument("--data-dir", default=None)
+    parser.add_argument("--models-dir", default=None)
+    parser.add_argument("--workspace-dir", default=None)
+    parser.add_argument("--backups-dir", default=None)
+    parser.add_argument("--cache-dir", default=None)
+    parser.add_argument("--config", default=None)
+    parser.add_argument("--lang", choices=("en", "es"), default=None)
+
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("health")
     register = commands.add_parser("register")
@@ -68,7 +92,6 @@ def main():
     live.add_argument("--lang", choices=("es", "en"), default="es")
     live.add_argument("--port", type=int, default=8765)
 
-    # Integrated unified subsystem commands
     opt = commands.add_parser("analyze")
     opt.add_argument("target_dir", type=Path)
     commands.add_parser("extensions")
@@ -100,19 +123,49 @@ def main():
     sel_m.add_argument("--selfrepair", action="store_true")
     sel_m.add_argument("--policy", action="store_true")
 
+    # Universal portability & lifecycle subcommands
+    commands.add_parser("hardware")
+    prof_cmd = commands.add_parser("profile")
+    prof_cmd.add_argument("--override", default=None)
+    commands.add_parser("local-llm")
+    lc_cmd = commands.add_parser("lifecycle")
+    lc_cmd.add_argument("--target", default="user_foreground")
+    prot_cmd = commands.add_parser("protect")
+    prot_cmd.add_argument("--workload", action="append", default=[])
+    prot_cmd.add_argument("--active", action="append", default=[])
+    up_cmd = commands.add_parser("upgrade-snapshot")
+    up_cmd.add_argument("--version", default="0.7.0")
+    ver_cmd = commands.add_parser("verify-snapshot")
+    ver_cmd.add_argument("snapshot_dir", type=Path)
+    rb_cmd = commands.add_parser("rollback-snapshot")
+    rb_cmd.add_argument("snapshot_dir", type=Path)
+    int_cmd = commands.add_parser("integrations")
+    int_cmd.add_argument("--enable", action="append", default=[])
+    commands.add_parser("doctor")
+
     args = parser.parse_args()
-    os.umask(0o077)
+    if os.name == "posix" and hasattr(os, "umask"):
+        os.umask(0o077)
     try:
-        directory = data_root(args.data_dir)
+        layout = resolve_storage_layout(
+            data_dir=args.data_dir,
+            models_dir=args.models_dir,
+            workspace_dir=args.workspace_dir,
+            backups_dir=args.backups_dir,
+            cache_dir=args.cache_dir,
+            config_file=args.config,
+            language=args.lang,
+        )
+        directory = data_root(layout.data_dir)
         with closing(CognitiveCore(directory / "state.sqlite3")) as core:
             init_queue(core)
             if args.command == "health":
-                result = {"status": core.db.execute("PRAGMA quick_check").fetchone()[0], "mode": "local"}
+                result = {"status": core.db.execute("PRAGMA quick_check").fetchone()[0], "mode": "local", "layout": layout.to_dict()}
             elif args.command == "register":
-                workspace = directory / "projects" / args.project
+                workspace = layout.workspace_dir / args.project if args.workspace_dir else (directory / "projects" / args.project)
                 if workspace.resolve() != workspace:
                     raise ValueError("Project paths must not contain symbolic links.")
-                workspace.mkdir(mode=0o700, parents=True, exist_ok=True)
+                workspace.mkdir(mode=(0o700 if os.name == "posix" else 0o755), parents=True, exist_ok=True)
                 result = {"project": args.project, "workspace": str(workspace)}
             elif args.command == "verify-json":
                 result = verify_json(core, directory, args.project, args.fixture, args.required_key)
@@ -132,6 +185,8 @@ def main():
                 result = analyze_directory(tdir)
             elif args.command == "extensions":
                 result = build_default_registry().snapshot()
+            elif args.command == "integrations":
+                result = build_optional_integrations_registry(args.enable).snapshot()
             elif args.command == "assurance-record":
                 eng = AssuranceEngine(directory / "assurance-observations.json")
                 result = eng.record_observation(args.target_id, args.source_url, args.notes, args.fixture_sha256)
@@ -162,6 +217,43 @@ def main():
                         headroom_ratio=args.headroom,
                         provider_used_ratio=args.provider_used,
                     )
+            elif args.command == "hardware":
+                result = detect_hardware(directory)
+            elif args.command == "profile":
+                result = select_resource_profile(detect_hardware(directory), override=args.override)
+            elif args.command == "local-llm":
+                hw = detect_hardware(directory)
+                prof = select_resource_profile(hw)
+                eng = detect_inference_engines(hw)
+                result = {"engines": eng, "recommendation": recommend_local_model(prof, eng)}
+            elif args.command == "lifecycle":
+                result = {
+                    "managers": detect_service_managers(),
+                    "generated_spec": generate_service_spec(args.target, layout),
+                }
+            elif args.command == "protect":
+                hw = detect_hardware(directory)
+                pol = ProtectedWorkloadPolicy(protected_names=tuple(args.workload))
+                result = evaluate_resource_admission(hw, pol, active_workloads=args.active)
+            elif args.command == "upgrade-snapshot":
+                result = create_upgrade_snapshot(layout, args.version)
+            elif args.command == "verify-snapshot":
+                result = verify_upgrade_snapshot(args.snapshot_dir)
+            elif args.command == "rollback-snapshot":
+                result = rollback_upgrade_snapshot(args.snapshot_dir, layout)
+            elif args.command == "doctor":
+                hw = detect_hardware(directory)
+                prof = select_resource_profile(hw)
+                eng = detect_inference_engines(hw)
+                result = {
+                    "db_status": core.db.execute("PRAGMA quick_check").fetchone()[0],
+                    "layout": layout.to_dict(),
+                    "hardware": hw,
+                    "profile": prof,
+                    "local_llm": recommend_local_model(prof, eng),
+                    "service_managers": detect_service_managers(),
+                    "integrations": build_optional_integrations_registry().snapshot(),
+                }
             elif args.command == "serve-status":
                 if not 0 <= args.port <= 65535:
                     raise ValueError("Invalid port.")

@@ -1,21 +1,3 @@
-"""Rebbeca unified self-hosted engineering platform."""
+"""Rebbeca unified portable autonomous engineering platform."""
 
-__version__ = "0.6.1"
-__all__ = [
-    "__version__",
-    "agents",
-    "assurance",
-    "cognitive_core",
-    "extensions",
-    "identity",
-    "migration",
-    "model_selector",
-    "objectives",
-    "optimizer",
-    "provider_auth",
-    "research",
-    "scheduler",
-    "status_page",
-    "status_server",
-    "verification",
-]
+__version__ = "0.7.0"

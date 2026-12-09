@@ -1,5 +1,12 @@
 """Persistent objectives for the foreground, deterministic worker."""
-import fcntl
+try:
+    import fcntl  # type: ignore
+except ImportError:
+    fcntl = None  # type: ignore
+try:
+    import msvcrt  # type: ignore
+except ImportError:
+    msvcrt = None  # type: ignore
 import json
 import os
 import stat
@@ -34,30 +41,60 @@ def list_recent(core):
     )]
 
 
+def _acquire_nonblocking_lock(lock_file) -> bool:
+    if fcntl is not None:
+        try:
+            fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            return False
+    if msvcrt is not None:
+        try:
+            lock_file.seek(0)
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
+            return True
+        except OSError:
+            return False
+    return True
+
+
+def _release_lock(lock_file) -> None:
+    if msvcrt is not None:
+        try:
+            lock_file.seek(0)
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+
+
 def run_next(core, directory):
     path = directory / "objectives.lock"
-    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    if path.is_symlink():
+        raise ValueError("The objective lock must not be a symlink.")
+    flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(path, flags, 0o600)
     with os.fdopen(fd, "rb+") as lock:
         info = os.fstat(lock.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid():
+        if not stat.S_ISREG(info.st_mode):
             raise ValueError("The objective lock is unsafe.")
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+        if os.name == "posix" and (info.st_nlink != 1 or (hasattr(os, "getuid") and info.st_uid != os.getuid())):
+            raise ValueError("The objective lock is unsafe.")
+        if not _acquire_nonblocking_lock(lock):
             return {"state": "busy"}
-        row = core.db.execute(
-            "SELECT * FROM portable_objectives WHERE state='pending' ORDER BY rowid LIMIT 1"
-        ).fetchone()
-        if row is None:
-            return {"state": "idle"}
-        # The operation only reads a fixture. A process interrupted before
-        # committing its outcome releases the lock and can safely replay.
         try:
-            result = verify_json(core, directory, row["project"], row["fixture"],
-                                 row["required_key"], task_id=row["id"])
-        except (ValueError, OSError):
-            result = {"status": "failed", "reason": "verification_failed"}
-        core.db.execute("UPDATE portable_objectives SET state=?, result=? WHERE id=?",
-                        (result["status"], json.dumps(result, sort_keys=True), row["id"]))
-        return {"id": row["id"], "project": row["project"], "state": result["status"],
-                "result": result}
+            row = core.db.execute(
+                "SELECT * FROM portable_objectives WHERE state='pending' ORDER BY rowid LIMIT 1"
+            ).fetchone()
+            if row is None:
+                return {"state": "idle"}
+            try:
+                result = verify_json(core, directory, row["project"], row["fixture"],
+                                     row["required_key"], task_id=row["id"])
+            except (ValueError, OSError):
+                result = {"status": "failed", "reason": "verification_failed"}
+            core.db.execute("UPDATE portable_objectives SET state=?, result=? WHERE id=?",
+                            (result["status"], json.dumps(result, sort_keys=True), row["id"]))
+            return {"id": row["id"], "project": row["project"], "state": result["status"],
+                    "result": result}
+        finally:
+            _release_lock(lock)

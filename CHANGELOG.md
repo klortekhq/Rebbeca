@@ -3,6 +3,17 @@
 All notable changes to Rebbeca are documented in this file.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-09
+
+### Added
+- Universal cross-platform core separation (`rebbeca.config`, `rebbeca.hardware`, `rebbeca.local_llm`, `rebbeca.lifecycle`) with zero KLORTEK-specific dependencies or private paths.
+- Portable XDG / Windows `%LOCALAPPDATA%` / macOS `Application Support` storage resolution (`--data-dir` optional on CLI) and versioned settings migration.
+- Hardware discovery (`OS`, CPU SIMD, RAM, NVIDIA/AMD/Intel/Apple GPUs, NPU, cgroups/containers) and 8 adaptive resource profiles (`ultra_light` to `distributed`) with safe override clamping.
+- Backend-neutral local inference discovery (`llama.cpp`, `ik_llama.cpp`, `mistral.rs`, `Candle`, `MLX`, `ONNX Runtime GenAI`, `OpenVINO`, `TensorRT-LLM`, `bitnet.cpp`, `llamafile`, `Ollama`, `LocalAI`, `vLLM`, `SGLang`), `local-default` alias, SHA-256 artifact checks, and strict loopback offline enforcement.
+- Universal `ProtectedWorkloadPolicy`, cross-platform service specs (`systemd`, `launchd`, Windows Task Scheduler, Docker/Podman Compose, Unraid), online upgrade snapshots + SHA-256/`PRAGMA integrity_check` verification + atomic rollback.
+- Optional integrations registry (`rebbeca.extensions.build_optional_integrations_registry`, disabled by default with `FORBIDDEN_PERMISSIONS` escalation guard).
+- Universal installer flags (`--dry-run`, `--init-db`, `--offline`, `--generate-service`, `--yes-download`, `--json`), `docker-compose.yml`, `SBOM.json`, `docs/COMPATIBILITY_MATRIX.md`, `docs/EXTENSIONS.md`, `docs/UPGRADE_AND_RECOVERY.md`, and cross-platform GitHub Actions CI matrix (`ubuntu-latest`, `windows-latest`, `macos-latest` + Docker smoke).
+
 ## [0.6.1] - 2026-12-08
 
 ### Added

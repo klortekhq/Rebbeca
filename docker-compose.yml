@@ -1,0 +1,25 @@
+services:
+  rebbeca:
+    build: .
+    container_name: rebbeca-core
+    user: "10001:10001"
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - REBBECA_DATA_DIR=/var/lib/rebbeca/data
+      - REBBECA_MODELS_DIR=/var/lib/rebbeca/models
+      - REBBECA_WORKSPACE_DIR=/var/lib/rebbeca/projects
+      - REBBECA_BACKUPS_DIR=/var/lib/rebbeca/backups
+      - REBBECA_LANG=en
+    volumes:
+      - rebbeca_data:/var/lib/rebbeca
+    ports:
+      - "127.0.0.1:8765:8765"
+    command: ["health"]
+
+volumes:
+  rebbeca_data:

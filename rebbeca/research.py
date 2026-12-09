@@ -31,7 +31,7 @@ class ResearchCatalog:
         fd, tmp = tempfile.mkstemp(prefix=".rescat-", dir=self.db_path.parent)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                os.fchmod(fh.fileno(), 0o600)
+                if hasattr(os, 'fchmod'): os.fchmod(fh.fileno(), 0o600)
                 fh.write(json.dumps(sources, indent=2, ensure_ascii=False) + chr(10))
                 fh.flush()
                 os.fsync(fh.fileno())

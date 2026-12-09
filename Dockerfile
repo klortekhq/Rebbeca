@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 RUN useradd --system --uid 10001 --create-home --home-dir /var/lib/rebbeca rebbeca \
-    && mkdir -p /opt/rebbeca /var/lib/rebbeca/data \
+    && mkdir -p /opt/rebbeca /var/lib/rebbeca/data /var/lib/rebbeca/models /var/lib/rebbeca/projects /var/lib/rebbeca/backups /var/lib/rebbeca/cache \
     && chown -R rebbeca:rebbeca /opt/rebbeca /var/lib/rebbeca \
     && chmod 0700 /var/lib/rebbeca/data
 
@@ -13,7 +13,7 @@ COPY --chown=rebbeca:rebbeca rebbeca ./rebbeca
 COPY --chown=rebbeca:rebbeca examples ./examples
 COPY --chown=rebbeca:rebbeca assets ./assets
 COPY --chown=rebbeca:rebbeca docs ./docs
-COPY --chown=rebbeca:rebbeca README.md README.es.md LICENSE NOTICE install.py pyproject.toml ./
+COPY --chown=rebbeca:rebbeca README.md README.es.md LICENSE NOTICE CHANGELOG.md CONTRIBUTING.md SECURITY.md SBOM.json install.py pyproject.toml docker-compose.yml ./
 
 USER rebbeca
 
