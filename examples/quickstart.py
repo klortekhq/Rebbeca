@@ -26,18 +26,22 @@ from rebbeca.scheduler import PortableScheduler
 
 def _run_cli(data_dir: Path, *args: str) -> str:
     proc = subprocess.run(
-        [sys.executable, "-m", "rebbeca", "--data-dir", str(data_dir), *args],
+        [sys.executable, "-X", "utf8", "-m", "rebbeca", "--data-dir", str(data_dir), *args],
         cwd=str(ROOT),
         capture_output=True,
-        text=True,
-        check=True,
+        encoding="utf-8",
+        errors="replace",
     )
+    if proc.returncode:
+        # These commands use only the demo's temporary data and synthetic inputs.
+        detail = proc.stderr.strip().replace(str(data_dir), "<demo-data>").replace(str(ROOT), "<source>")
+        raise RuntimeError(f"Demo command {args[0]} exited with code {proc.returncode}:\n{detail[-4000:]}")
     return proc.stdout.strip()
 
 
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="rebbeca-quickstart-") as td:
-        base = Path(td)
+        base = Path(td).resolve()
         data_dir = base / "data"
         data_dir.mkdir(mode=0o700)
 

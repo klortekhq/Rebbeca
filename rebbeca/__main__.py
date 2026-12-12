@@ -157,6 +157,10 @@ def main():
             language=args.lang,
         )
         directory = data_root(layout.data_dir)
+        if args.command == "rollback-snapshot":
+            result = rollback_upgrade_snapshot(args.snapshot_dir, layout)
+            print(json.dumps(result, sort_keys=True, ensure_ascii=False))
+            return
         with closing(CognitiveCore(directory / "state.sqlite3")) as core:
             init_queue(core)
             if args.command == "health":
@@ -239,8 +243,6 @@ def main():
                 result = create_upgrade_snapshot(layout, args.version)
             elif args.command == "verify-snapshot":
                 result = verify_upgrade_snapshot(args.snapshot_dir)
-            elif args.command == "rollback-snapshot":
-                result = rollback_upgrade_snapshot(args.snapshot_dir, layout)
             elif args.command == "doctor":
                 hw = detect_hardware(directory)
                 prof = select_resource_profile(hw)

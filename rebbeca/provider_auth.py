@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import pty
 import re
 import select
 import shutil
@@ -195,6 +194,10 @@ class ProviderAuthManager:
     def start_oauth_login(self, provider: str) -> dict[str, Any]:
         if provider not in OAUTH_CLI_SPECS:
             raise ValueError("Unsupported OAuth provider.")
+        if os.name != "posix":
+            raise RuntimeError("Browser-based CLI sign-in requires a POSIX terminal. Use the provider's CLI to sign in.")
+        import pty
+
         bin_path = shutil.which(OAUTH_CLI_SPECS[provider]["binary"])
         if not bin_path:
             raise RuntimeError(f"CLI binary '{OAUTH_CLI_SPECS[provider]['binary']}' not installed on PATH.")

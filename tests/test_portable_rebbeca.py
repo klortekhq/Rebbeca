@@ -104,15 +104,26 @@ class UnifiedRebbecaTests(unittest.TestCase):
             self.assertEqual(ran[0]["status"], "OK")
 
     def test_04_cli_quickstart_installer_and_loopback_status_server(self):
-        qs = subprocess.run([sys.executable, str(ROOT / "examples/quickstart.py")], capture_output=True, text=True, check=True)
+        qs = subprocess.run(
+            [sys.executable, "-X", "utf8", str(ROOT / "examples/quickstart.py")],
+            capture_output=True, encoding="utf-8", errors="replace",
+        )
+        self.assertEqual(qs.returncode, 0, qs.stderr)
         self.assertIn("Rebbeca quickstart completed cleanly.", qs.stdout)
 
         with tempfile.TemporaryDirectory(prefix="rebbeca-e2e-") as td:
-            base = Path(td)
+            base = Path(td).resolve()
             install_dir = base / "installed-app"
             data_dir = base / "data"
             data_dir.mkdir(mode=0o700)
-            subprocess.run([sys.executable, str(ROOT / "install.py"), str(install_dir)], check=True, capture_output=True, text=True)
+            installer = subprocess.run(
+                [sys.executable, "-X", "utf8", str(ROOT / "install.py"), str(install_dir),
+                 "--init-db", "--data-dir", str(data_dir)],
+                capture_output=True, encoding="utf-8", errors="replace",
+            )
+            self.assertEqual(installer.returncode, 0, installer.stderr)
+            self.assertTrue((data_dir / "state.sqlite3").is_file())
+            self.assertTrue((data_dir / "settings.json").is_file())
             for reqf in ("README.md", "README.es.md", "LICENSE", "NOTICE", "assets/rebbeca-logo.svg", "rebbeca/optimizer.py", "rebbeca/docker_cleanup.py"):
                 self.assertTrue((install_dir / reqf).is_file(), f"Missing installed file {reqf}")
 
@@ -465,8 +476,8 @@ class UnifiedRebbecaTests(unittest.TestCase):
         self.assertEqual(adm_prot["state"], "WORKLOAD_PROTECTED")
         self.assertFalse(adm_prot["heavy_workloads_admitted"])
 
-        with tempfile.TemporaryDirectory(prefix="rebbeca-up-") as td:
-            base = Path(td)
+        with tempfile.TemporaryDirectory(prefix="rebbeca-up-#%-") as td:
+            base = Path(td).resolve()
             layout = resolve_storage_layout(
                 data_dir=base / "data",
                 models_dir=base / "models",
@@ -495,7 +506,17 @@ class UnifiedRebbecaTests(unittest.TestCase):
             core2.db.commit()
             core2.close()
 
-            rb = rollback_upgrade_snapshot(snap_dir, layout)
+            with closing(CognitiveCore(layout.data_dir / "state.sqlite3")):
+                with self.assertRaisesRegex(ValueError, "close or recover"):
+                    rollback_upgrade_snapshot(snap_dir, layout)
+
+            restored = subprocess.run(
+                [sys.executable, "-X", "utf8", "-m", "rebbeca", "--data-dir", str(layout.data_dir),
+                 "rollback-snapshot", str(snap_dir)],
+                cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace",
+            )
+            self.assertEqual(restored.returncode, 0, restored.stderr)
+            rb = json.loads(restored.stdout)
             self.assertTrue(rb["rolled_back"])
             core3 = CognitiveCore(layout.data_dir / "state.sqlite3")
             rows = core3.db.execute("SELECT id FROM memories WHERE id=?", (stored["id"],)).fetchall()

@@ -1,6 +1,6 @@
 # Upgrades, Backup & Rollback Procedures
 
-Rebbeca guarantees recoverable upgrades without risking live state corruption:
+Take and verify a snapshot before upgrading.
 
 1. **Snapshot before upgrade:**
    ```sh
@@ -14,8 +14,9 @@ Rebbeca guarantees recoverable upgrades without risking live state corruption:
    ```
    Checks every artifact SHA-256 digest and runs `PRAGMA integrity_check`.
 
-3. **Atomic rollback:**
+3. **Offline rollback:**
+   Stop the status server and any workers or other processes that use the database. If SQLite left a WAL or journal after an interrupted shutdown, let SQLite recover and close the database before restoring.
    ```sh
    python3 -m rebbeca rollback-snapshot /path/to/backups/upgrade-0.7.0-<timestamp>
    ```
-   Re-verifies checksums and SQLite integrity first, then restores atomically.
+   Re-verifies checksums and SQLite integrity, then replaces each restored file. Restart the service after the command succeeds.

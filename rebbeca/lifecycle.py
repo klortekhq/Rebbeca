@@ -1,6 +1,8 @@
 """Portable service management, universal protected workload policy & recoverable upgrades."""
 from __future__ import annotations
 
+from contextlib import closing
+
 from dataclasses import dataclass, field
 import hashlib
 import json
@@ -171,13 +173,11 @@ def create_upgrade_snapshot(layout: StorageLayout, version: str) -> dict[str, An
     db_path = layout.data_dir / "state.sqlite3"
     if db_path.is_file():
         dst_db = snap_dir / "state.sqlite3"
-        src_conn = sqlite3.connect(str(db_path), timeout=5)
-        dst_conn = sqlite3.connect(str(dst_db), timeout=5)
-        try:
+        with (
+            closing(sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as src_conn,
+            closing(sqlite3.connect(dst_db, timeout=5)) as dst_conn,
+        ):
             src_conn.backup(dst_conn)
-        finally:
-            dst_conn.close()
-            src_conn.close()
         artifacts["state.sqlite3"] = {"sha256": _sha256_file(dst_db), "bytes": dst_db.stat().st_size, "type": "sqlite"}
 
     if layout.config_file.is_file():
@@ -211,7 +211,7 @@ def verify_upgrade_snapshot(snapshot_dir: Path) -> dict[str, Any]:
         if actual != meta.get("sha256"):
             raise ValueError(f"Checksum mismatch for {fname}")
         if meta.get("type") == "sqlite":
-            with sqlite3.connect(f"file:{fpath}?mode=ro", uri=True, timeout=5) as c:
+            with closing(sqlite3.connect(fpath.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as c:
                 chk = c.execute("PRAGMA integrity_check").fetchone()[0]
                 if chk != "ok":
                     raise ValueError(f"SQLite integrity check failed for {fname}: {chk}")
@@ -220,21 +220,26 @@ def verify_upgrade_snapshot(snapshot_dir: Path) -> dict[str, Any]:
 
 
 def rollback_upgrade_snapshot(snapshot_dir: Path, layout: StorageLayout) -> dict[str, Any]:
-    """Verify snapshot first, then atomically restore config & SQLite database without corrupting live state."""
+    """Restore a verified snapshot with all users of the live database stopped."""
     ver = verify_upgrade_snapshot(snapshot_dir)
     restored: list[str] = []
     snap_db = snapshot_dir / "state.sqlite3"
     if snap_db.is_file():
         live_db = layout.data_dir / "state.sqlite3"
+        for suffix in ("-wal", "-shm", "-journal"):
+            sidecar = live_db.with_name(live_db.name + suffix)
+            if sidecar.exists() or sidecar.is_symlink():
+                raise ValueError("Stop Rebbeca and close or recover the live SQLite database before rollback.")
         tmp_db = layout.data_dir / f".state.restore.{os.getpid()}.sqlite3"
-        src = sqlite3.connect(str(snap_db), timeout=5)
-        dst = sqlite3.connect(str(tmp_db), timeout=5)
         try:
-            src.backup(dst)
+            with (
+                closing(sqlite3.connect(snap_db.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as src,
+                closing(sqlite3.connect(tmp_db, timeout=5)) as dst,
+            ):
+                src.backup(dst)
+            os.replace(tmp_db, live_db)
         finally:
-            dst.close()
-            src.close()
-        os.replace(tmp_db, live_db)
+            tmp_db.unlink(missing_ok=True)
         restored.append("state.sqlite3")
     snap_cfg = snapshot_dir / "settings.json"
     if snap_cfg.is_file():

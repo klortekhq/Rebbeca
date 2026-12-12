@@ -6,11 +6,13 @@ Rebbeca distinguishes strictly between **Officially Verified**, **CI-Verified**,
 
 | Target | Architecture | Status | Lifecycle Adapter | Notes |
 | --- | --- | --- | --- | --- |
-| Linux (Ubuntu / Debian / Fedora / Arch) | x86_64 | Verified | `systemd_user` / `user_foreground` | Tested locally & on `ubuntu-latest` CI |
+| Linux (Ubuntu) | x86_64 | CI-Verified | `systemd_user` / `user_foreground` | Core tests on `ubuntu-latest` with Python 3.11 and 3.12 |
+| Linux (Debian / Fedora / Arch) | x86_64 | Unverified distributions | `systemd_user` / `user_foreground` | Distribution-specific installation and service checks pending |
 | Unraid | x86_64 | Officially Verified | `unraid_boot` / `user_foreground` | Verified on live AMD Ryzen / Linux cgroup v2 host |
-| Docker / Podman Containers | linux/amd64 | Verified | `docker_compose` / `podman_compose` | Rootless / non-root `10001`, read-only FS supported |
-| Windows 10/11 & Server | x86_64 | CI-Verified | `windows_task_scheduler` | Native Python 3.11+, `GlobalMemoryStatusEx`, `msvcrt` lock; tested on `windows-latest` CI |
-| macOS (Intel & Apple Silicon) | x86_64 / arm64 | CI-Verified | `macos_launchd` | `sysctl` / `vm_stat` hardware probes; tested on `macos-latest` CI |
+| Docker | linux/amd64 | CI-Verified | `docker_compose` | CI builds the image and runs health and hardware checks with all capabilities dropped |
+| Podman | linux/amd64 | Unverified runtime | `podman_compose` | Runtime and lifecycle checks pending |
+| Windows 10/11 & Server | x86_64 | Pending CI qualification | `windows_task_scheduler` | Browser-based CLI sign-in requires a POSIX terminal |
+| macOS (Intel & Apple Silicon) | x86_64 / arm64 | Pending CI qualification | `macos_launchd` | Architecture-specific qualification requires test receipts from the matching runner |
 | Windows Subsystem for Linux (WSL2) | x86_64 / arm64 | Supported (POSIX) | `user_foreground` / `systemd_user` | Uses Linux POSIX + cgroup/proc paths where exposed |
 | Linux ARM64 / Raspberry Pi | arm64 | Experimental | `systemd_user` / Docker | Adaptive `ultra_light` / `lightweight` profile selected automatically |
 | Windows ARM64 | arm64 | Experimental | `windows_task_scheduler` | Core Python stdlib supported; native LLM binary availability varies |

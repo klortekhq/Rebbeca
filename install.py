@@ -1,16 +1,20 @@
 """Install Rebbeca universally across Linux, Windows, and macOS without mandatory cloud accounts."""
 import argparse
+from contextlib import closing
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
 import sys
 import tempfile
 
+from rebbeca.cognitive_core import CognitiveCore
 from rebbeca.config import resolve_storage_layout, save_config
 from rebbeca.hardware import detect_hardware, select_resource_profile
 from rebbeca.lifecycle import ProtectedWorkloadPolicy, detect_service_managers, evaluate_resource_admission, generate_service_spec
 from rebbeca.local_llm import detect_inference_engines, recommend_local_model
+from rebbeca.objectives import init_queue
 
 
 FILES = (
@@ -91,10 +95,17 @@ def main():
     model_rec = recommend_local_model(profile, engines)
     svc_mgrs = detect_service_managers()
     layout = resolve_storage_layout(
-        data_dir=args.data_dir or (destination / "data" if args.init_db else None),
+        data_dir=args.data_dir,
         models_dir=args.models_dir,
         workspace_dir=args.workspace_dir,
     )
+    if args.init_db:
+        storage_paths = (
+            layout.data_dir, layout.models_dir, layout.workspace_dir,
+            layout.backups_dir, layout.cache_dir, layout.config_file,
+        )
+        if any(path.resolve().is_relative_to(destination.resolve()) for path in storage_paths):
+            parser.error("Choose storage paths outside the installation directory.")
     policy = ProtectedWorkloadPolicy()
     adm = evaluate_resource_admission(hw, policy)
 
@@ -119,7 +130,7 @@ def main():
     }
 
     if not args.dry_run:
-        with sqlite3.connect(":memory:") as connection:
+        with closing(sqlite3.connect(":memory:")) as connection:
             connection.execute("create virtual table probe using fts5(body)")
         destination.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".rebbeca-install-") as staging:
@@ -132,18 +143,25 @@ def main():
                 shutil.copy2(origin, out)
             if args.init_db:
                 layout.ensure_directories()
-                save_config(layout.config_file, {
-                    "schema_version": 2,
-                    "language": layout.language,
-                    "resource_profile": profile["profile"],
-                    "paths": layout.to_dict(),
-                })
-            destination.mkdir(mode=0o755)
-            try:
-                target.replace(destination)
-            except OSError:
-                destination.rmdir()
-                raise
+                with closing(CognitiveCore(layout.data_dir / "state.sqlite3")) as core:
+                    init_queue(core)
+                if not layout.config_file.exists():
+                    save_config(layout.config_file, {
+                        "schema_version": 2,
+                        "language": layout.language,
+                        "resource_profile": profile["profile"],
+                        "paths": layout.to_dict(),
+                    })
+            if os.name == "nt":
+                # Windows rename rejects an existing destination, including an empty directory.
+                target.rename(destination)
+            else:
+                destination.mkdir(mode=0o755)
+                try:
+                    target.replace(destination)
+                except OSError:
+                    destination.rmdir()
+                    raise
 
     if args.json:
         print(json.dumps({"destination": str(destination), "dry_run": args.dry_run, "steps": steps}, indent=2))
