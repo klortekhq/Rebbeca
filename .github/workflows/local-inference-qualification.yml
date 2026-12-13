@@ -1,0 +1,113 @@
+name: REBBECA CPU inference qualification
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-inference:
+    runs-on: ${{ matrix.target.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - runner: ubuntu-24.04-arm
+            platform: ubuntu-arm64
+            machine: aarch64
+            digest: e8243e5b8cb2afaee71c629e7b4450f58f3bf5c5d871461898b02dc834643a34
+          - runner: macos-15
+            platform: macos-arm64
+            machine: arm64
+            digest: 0d01355ecf11cee6341f02bce6ba201123bfd6bf2c6b9b6a23dbfbd89d95eaef
+          - runner: macos-15-intel
+            platform: macos-x64
+            machine: x86_64
+            digest: 0c9e1a2034ed8088f89cc857a853f714c41839183f194b9283cfd0851673a8b7
+    env:
+      LLAMA_BUILD: b11680
+      ENGINE_PLATFORM: ${{ matrix.target.platform }}
+      ENGINE_SHA256: ${{ matrix.target.digest }}
+      EXPECTED_MACHINE: ${{ matrix.target.machine }}
+      MODEL_SHA256: 74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install REBBECA and verify public artifacts
+        shell: bash
+        run: |
+          python -c 'import os, platform; assert platform.machine() == os.environ["EXPECTED_MACHINE"]; print(platform.platform(), platform.machine())'
+          root="$(cd "$RUNNER_TEMP" && pwd -P)/rebbeca cpu smoke"
+          mkdir -p "$root/engine" "$root/models"
+          asset="llama-$LLAMA_BUILD-bin-$ENGINE_PLATFORM.tar.gz"
+          curl --proto '=https' --proto-redir '=https' --fail --location --retry 2 --max-time 120 \
+            "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_BUILD/$asset" -o "$root/$asset"
+          printf '%s  %s\n' "$ENGINE_SHA256" "$root/$asset" | shasum -a 256 -c
+          tar -xzf "$root/$asset" -C "$root/engine"
+          server="$(find "$root/engine" -type f -name llama-server -print)"
+          test -x "$server"
+          file "$server"
+          "$server" --version
+          model="$root/models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          curl --proto '=https' --proto-redir '=https' --fail --location --retry 2 --max-time 240 \
+            "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/6dd44a1/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true" -o "$model"
+          python install.py "$root/install" --offline --init-db --data-dir "$root/state" \
+            --models-dir "$root/models" --workspace-dir "$root/workspaces"
+          cp .github/scripts/qualify-local-inference.py "$root/install/"
+          printf 'QUALIFICATION_ROOT=%s\nLLAMA_SERVER=%s\nMODEL_PATH=%s\n' "$root" "$server" "$model" >> "$GITHUB_ENV"
+      - name: Verify SQLite and real offline CPU inference
+        shell: bash
+        run: python "$QUALIFICATION_ROOT/install/qualify-local-inference.py"
+
+  windows-arm64-inference:
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    env:
+      LLAMA_BUILD: b11680
+      ENGINE_SHA256: 059a7e43c90fe93777c80a59f87c43117e33670f90d2675718d81df2e04603ac
+      MODEL_SHA256: 74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.10"
+          architecture: arm64
+      - name: Install REBBECA and verify native ARM64 artifacts
+        shell: pwsh
+        run: |
+          python -c "import os, platform; assert os.environ['RUNNER_ARCH'] == 'ARM64' and platform.machine().lower() == 'arm64'; print(platform.platform(), platform.machine())"
+          $root = Join-Path $env:RUNNER_TEMP 'rebbeca cpu smoke'
+          $modelDir = Join-Path $root 'models'
+          New-Item -ItemType Directory -Path $modelDir | Out-Null
+          $engineDir = Join-Path $root 'engine'
+          $asset = "llama-$env:LLAMA_BUILD-bin-win-cpu-arm64.zip"
+          $archive = Join-Path $root $asset
+          curl.exe --proto '=https' --proto-redir '=https' --fail --location --retry 2 --max-time 120 `
+            "https://github.com/ggml-org/llama.cpp/releases/download/$env:LLAMA_BUILD/$asset" -o $archive
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $env:ENGINE_SHA256) {
+            throw 'Unexpected llama.cpp archive SHA-256'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $engineDir
+          $servers = @(Get-ChildItem -LiteralPath $engineDir -Filter 'llama-server.exe' -File -Recurse)
+          if ($servers.Count -ne 1) { throw 'Expected one llama-server executable' }
+          $server = $servers[0].FullName
+          python -c "import pathlib, struct, sys; data = pathlib.Path(sys.argv[1]).read_bytes(); offset = struct.unpack_from('<I', data, 60)[0]; assert data[offset:offset+4] == b'PE\x00\x00'; assert struct.unpack_from('<H', data, offset + 4)[0] == 0xAA64; print('PE machine: ARM64')" $server
+          & $server --version
+          $model = Join-Path $modelDir 'qwen2.5-0.5b-instruct-q4_k_m.gguf'
+          curl.exe --proto '=https' --proto-redir '=https' --fail --location --retry 2 --max-time 240 `
+            'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/6dd44a1/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true' -o $model
+          $installDir = Join-Path $root 'install'
+          python install.py $installDir --offline --init-db --data-dir (Join-Path $root 'state') `
+            --models-dir $modelDir --workspace-dir (Join-Path $root 'workspaces')
+          Copy-Item -LiteralPath '.github/scripts/qualify-local-inference.py' -Destination $installDir
+          "QUALIFICATION_ROOT=$root", "LLAMA_SERVER=$server", "MODEL_PATH=$model" >> $env:GITHUB_ENV
+      - name: Verify SQLite and real offline CPU inference
+        shell: pwsh
+        run: python (Join-Path $env:QUALIFICATION_ROOT 'install/qualify-local-inference.py')
