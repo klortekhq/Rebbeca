@@ -572,8 +572,17 @@ class UnifiedRebbecaTests(unittest.TestCase):
         self.assertTrue((ROOT / "docs/COMPATIBILITY_MATRIX.md").is_file())
         self.assertTrue((ROOT / "docker-compose.yml").is_file())
         ci_txt = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-        for os_target in ("ubuntu-latest", "windows-latest", "macos-latest"):
-            self.assertIn(os_target, ci_txt)
+        self.assertEqual(ci_txt, (ROOT / "docs/ci-workflow.yml").read_text(encoding="utf-8"))
+        for runner, system, arch in (
+            ("ubuntu-latest", "Linux", "X64"),
+            ("ubuntu-24.04-arm", "Linux", "ARM64"),
+            ("windows-latest", "Windows", "X64"),
+            ("macos-15-intel", "Darwin", "X64"),
+            ("macos-15", "Darwin", "ARM64"),
+        ):
+            with self.subTest(runner=runner):
+                self.assertIn(f"- {{runner: {runner}, system: {system}, arch: {arch}}}", ci_txt)
+        self.assertIn("Confirm runner and Python architecture", ci_txt)
 
 if __name__ == "__main__":
     unittest.main()
