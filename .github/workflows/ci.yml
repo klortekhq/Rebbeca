@@ -9,6 +9,7 @@ jobs:
           - {runner: ubuntu-latest, system: Linux, arch: X64}
           - {runner: ubuntu-24.04-arm, system: Linux, arch: ARM64}
           - {runner: windows-latest, system: Windows, arch: X64}
+          - {runner: windows-11-arm, system: Windows, arch: ARM64}
           - {runner: macos-15-intel, system: Darwin, arch: X64}
           - {runner: macos-15, system: Darwin, arch: ARM64}
         python-version: ["3.11", "3.12"]
@@ -19,6 +20,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          architecture: ${{ matrix.platform.arch == 'ARM64' && 'arm64' || 'x64' }}
       - name: Confirm runner and Python architecture
         env:
           EXPECTED_SYSTEM: ${{ matrix.platform.system }}

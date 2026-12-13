@@ -577,6 +577,7 @@ class UnifiedRebbecaTests(unittest.TestCase):
             ("ubuntu-latest", "Linux", "X64"),
             ("ubuntu-24.04-arm", "Linux", "ARM64"),
             ("windows-latest", "Windows", "X64"),
+            ("windows-11-arm", "Windows", "ARM64"),
             ("macos-15-intel", "Darwin", "X64"),
             ("macos-15", "Darwin", "ARM64"),
         ):
