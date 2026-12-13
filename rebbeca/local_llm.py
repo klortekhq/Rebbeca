@@ -114,6 +114,11 @@ def _is_loopback_host(host: str) -> bool:
         return False
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class LocalInferenceAdapter:
     """Backend-neutral OpenAI-compatible client enforcing offline loopback guarantees."""
 
@@ -127,18 +132,25 @@ class LocalInferenceAdapter:
     ) -> None:
         parsed = urlsplit(endpoint)
         host = parsed.hostname or ""
-        if offline_mode and not _is_loopback_host(host):
+        if offline_mode and (
+            parsed.scheme not in {"http", "https"} or not _is_loopback_host(host)
+            or parsed.username is not None or parsed.query or parsed.fragment
+        ):
             raise ValueError("OFFLINE_EXTERNAL_SUBSTITUTION_FORBIDDEN")
         self.endpoint = endpoint.rstrip("/")
         self.model_alias = model_alias
         self.api_token = api_token
         self.offline_mode = offline_mode
+        self._open = (
+            urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect()).open
+            if offline_mode else urllib.request.urlopen
+        )
 
     def health(self, timeout: float = 3.0) -> dict[str, Any]:
         req = urllib.request.Request(f"{self.endpoint}/health", method="GET")
         if self.api_token:
             req.add_header("Authorization", f"Bearer {self.api_token}")
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with self._open(req, timeout=timeout) as resp:
             return {"status": resp.status, "body": resp.read(2048).decode("utf-8", errors="replace")}
 
     def complete(self, prompt: str, *, max_tokens: int = 256, timeout: float = 30.0) -> dict[str, Any]:
@@ -152,5 +164,5 @@ class LocalInferenceAdapter:
         if self.api_token:
             headers["Authorization"] = f"Bearer {self.api_token}"
         req = urllib.request.Request(f"{self.endpoint}/v1/chat/completions", data=payload, headers=headers, method="POST")
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with self._open(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
