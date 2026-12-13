@@ -5,14 +5,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        platform:
+          - {runner: ubuntu-latest, system: Linux, arch: X64}
+          - {runner: ubuntu-24.04-arm, system: Linux, arch: ARM64}
+          - {runner: windows-latest, system: Windows, arch: X64}
+          - {runner: macos-15-intel, system: Darwin, arch: X64}
+          - {runner: macos-15, system: Darwin, arch: ARM64}
         python-version: ["3.11", "3.12"]
-    runs-on: ${{ matrix.os }}
+    name: cross-platform-test (${{ matrix.platform.runner }}, ${{ matrix.python-version }})
+    runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Confirm runner and Python architecture
+        env:
+          EXPECTED_SYSTEM: ${{ matrix.platform.system }}
+          EXPECTED_ARCH: ${{ matrix.platform.arch }}
+        run: >-
+          python -c "import os, platform;
+          aliases = {'x86_64': 'X64', 'amd64': 'X64', 'arm64': 'ARM64', 'aarch64': 'ARM64'};
+          expected = (os.environ['EXPECTED_SYSTEM'], os.environ['EXPECTED_ARCH'], os.environ['EXPECTED_ARCH']);
+          observed = (platform.system(), os.environ['RUNNER_ARCH'], aliases.get(platform.machine().lower(), 'UNKNOWN'));
+          print('System, runner architecture, Python architecture:', observed);
+          raise SystemExit(0 if observed == expected else f'Expected {expected}, got {observed}')"
       - run: python -m compileall -q rebbeca install.py examples tests
       - run: python -m unittest discover -s tests -v
       - run: python examples/quickstart.py
