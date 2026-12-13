@@ -153,12 +153,15 @@ class LocalInferenceAdapter:
         with self._open(req, timeout=timeout) as resp:
             return {"status": resp.status, "body": resp.read(2048).decode("utf-8", errors="replace")}
 
-    def complete(self, prompt: str, *, max_tokens: int = 256, timeout: float = 30.0) -> dict[str, Any]:
+    def complete(
+        self, prompt: str, *, max_tokens: int = 256, timeout: float = 30.0,
+        temperature: float = 0.2,
+    ) -> dict[str, Any]:
         payload = json.dumps({
             "model": self.model_alias,
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": max_tokens,
-            "temperature": 0.2,
+            "temperature": temperature,
         }).encode("utf-8")
         headers = {"Content-Type": "application/json"}
         if self.api_token:

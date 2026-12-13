@@ -50,6 +50,12 @@ class LocalTransportTests(unittest.TestCase):
         proxies.assert_not_called()
         self.assertEqual(self.server.paths, ["/health", "/v1/chat/completions"])
         self.assertEqual(self.server.prompt["messages"], [{"role": "user", "content": "synthetic input"}])
+        self.assertEqual(self.server.prompt["temperature"], 0.2)
+
+    def test_completion_can_request_greedy_sampling(self):
+        client = LocalInferenceAdapter(endpoint=self.base)
+        client.complete("synthetic input", temperature=0.0)
+        self.assertEqual(self.server.prompt["temperature"], 0.0)
 
     def test_offline_does_not_follow_redirects_for_either_operation(self):
         client = LocalInferenceAdapter(endpoint=self.base + "/redirect")
