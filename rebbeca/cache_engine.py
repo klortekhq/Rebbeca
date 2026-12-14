@@ -384,6 +384,24 @@ def _iter_indexable_files(root: Path, max_files: int) -> list[tuple[str, Path, s
     return found
 
 
+def _slice_bounded_excerpt(lines: list[str], lo: int, hi: int, max_chars: int) -> tuple[str, int]:
+    kept: list[str] = []
+    used = 0
+    clipped_end = lo
+    for ln in range(lo, hi + 1):
+        entry = f"{ln}: {lines[ln - 1]}"
+        add_len = len(entry) + (1 if kept else 0)
+        if used + add_len > max_chars:
+            if not kept:
+                kept.append(entry[:max_chars])
+                clipped_end = ln
+            break
+        kept.append(entry)
+        used += add_len
+        clipped_end = ln
+    return "\n".join(kept), clipped_end
+
+
 class IncrementalSymbolIndex:
     """Disposable incremental SQLite index for focused low-token code retrieval."""
 
@@ -521,6 +539,7 @@ class IncrementalSymbolIndex:
         total_chars = 0
         truncated = False
         file_lines_cache: dict[str, list[str]] = {}
+        fallback_candidate: tuple[str, str, int, int, str, int, int, list[str]] | None = None
 
         for _score, rel_path, name, start_line, end_line, signature in matches:
             fp = root_dir / rel_path
@@ -534,7 +553,9 @@ class IncrementalSymbolIndex:
             excerpt = "\n".join(f"{ln}: {lines[ln - 1]}" for ln in range(lo, hi + 1))
             if total_chars + len(excerpt) > max_chars:
                 truncated = True
-                break
+                if fallback_candidate is None:
+                    fallback_candidate = (rel_path, name, start_line, end_line, signature, lo, hi, lines)
+                continue
             total_chars += len(excerpt)
             matched_meta.append({
                 "rel_path": rel_path,
@@ -544,6 +565,19 @@ class IncrementalSymbolIndex:
                 "signature": signature,
             })
             snippets.append({"rel_path": rel_path, "start_line": lo, "end_line": hi, "content": excerpt})
+
+        if not snippets and fallback_candidate is not None:
+            rel_path, name, start_line, end_line, signature, lo, hi, lines = fallback_candidate
+            clipped, clipped_end = _slice_bounded_excerpt(lines, lo, hi, max_chars)
+            total_chars = len(clipped)
+            matched_meta.append({
+                "rel_path": rel_path,
+                "name": name,
+                "start_line": start_line,
+                "end_line": end_line,
+                "signature": signature,
+            })
+            snippets.append({"rel_path": rel_path, "start_line": lo, "end_line": clipped_end, "content": clipped})
 
         return {
             "matched_symbols": matched_meta,

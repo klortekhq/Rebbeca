@@ -156,6 +156,33 @@ class CacheEngineTests(unittest.TestCase):
                 self.assertLessEqual(ctx["total_chars"], 280)
                 self.assertNotIn("secret_helper", str(ctx))
 
+    def test_focused_context_skips_oversized_class_and_keeps_matching_methods(self):
+        with tempfile.TemporaryDirectory(prefix="rebbeca-oversized-") as td:
+            base = Path(td)
+            src = base / "repo"
+            src.mkdir()
+            padding = "\n".join(f"    # field descriptor line {i:02d} padding text for oversized class" for i in range(40))
+            (src / "big.py").write_text(
+                "class OversizedCache:\n"
+                f"{padding}\n"
+                "    def _evict_for_budget(self, used: int, cap: int) -> bool:\n"
+                "        return used > cap\n",
+                encoding="utf-8",
+            )
+            with closing(IncrementalSymbolIndex(base / "idx.sqlite3")) as idx:
+                idx.update_directory(src)
+                ctx = idx.extract_focused_context(src, ["OversizedCache", "_evict_for_budget"], max_chars=500, context_lines=0)
+                self.assertTrue(ctx["truncated"])
+                self.assertIn("_evict_for_budget", [m["name"] for m in ctx["matched_symbols"]])
+                self.assertGreater(ctx["total_chars"], 0)
+                self.assertLessEqual(ctx["total_chars"], 500)
+
+                fallback = idx.extract_focused_context(src, ["OversizedCache"], max_chars=250, context_lines=0)
+                self.assertTrue(fallback["truncated"])
+                self.assertEqual(len(fallback["snippets"]), 1)
+                self.assertGreater(fallback["total_chars"], 0)
+                self.assertLessEqual(fallback["total_chars"], 250)
+
     def test_stable_prompt_prefix_builder_hashes_static_prefix_only(self):
         tools = [{"name": "verify", "args": ["path"]}]
         constraints = ["Preserve essential workloads", "Close SQLite connections"]
