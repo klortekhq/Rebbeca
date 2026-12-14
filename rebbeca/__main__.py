@@ -8,6 +8,7 @@ import re
 import stat
 
 from .assurance import AssuranceEngine
+from .cache_engine import DeterministicResultCache, IncrementalSymbolIndex
 from .cognitive_core import CognitiveCore
 from .config import resolve_storage_layout
 from .extensions import build_default_registry, build_optional_integrations_registry
@@ -23,6 +24,7 @@ from .lifecycle import (
 )
 from .local_llm import detect_inference_engines, recommend_local_model
 from .model_selector import get_selection_policy_snapshot, select_model_strategy
+from .model_teams import CANDIDATE_TEAM_ARCHETYPES, TeamProfileTracker
 from .objectives import init_queue, list_recent, run_next, submit
 from .optimizer import analyze_directory
 from .research import ResearchCatalog
@@ -143,6 +145,13 @@ def main():
     int_cmd.add_argument("--enable", action="append", default=[])
     commands.add_parser("doctor")
 
+    idx_cmd = commands.add_parser("index-code")
+    idx_cmd.add_argument("target_dir", type=Path)
+    idx_cmd.add_argument("--query", nargs="*", default=[])
+    commands.add_parser("cache-stats")
+    tp_cmd = commands.add_parser("team-profiles")
+    tp_cmd.add_argument("--category", default="coding")
+
     args = parser.parse_args()
     if os.name == "posix" and hasattr(os, "umask"):
         os.umask(0o077)
@@ -256,6 +265,23 @@ def main():
                     "service_managers": detect_service_managers(),
                     "integrations": build_optional_integrations_registry().snapshot(),
                 }
+            elif args.command == "index-code":
+                tdir = args.target_dir.resolve()
+                if not tdir.is_dir():
+                    raise ValueError("Target directory must exist.")
+                with closing(IncrementalSymbolIndex(layout.cache_dir / "code_index.sqlite3")) as idx:
+                    result = idx.update_directory(tdir)
+                    if args.query:
+                        result["focused_context"] = idx.extract_focused_context(tdir, args.query)
+            elif args.command == "cache-stats":
+                with closing(DeterministicResultCache(layout.cache_dir / "result_cache.sqlite3")) as cache:
+                    result = cache.stats()
+            elif args.command == "team-profiles":
+                with closing(TeamProfileTracker(directory / "model_teams.sqlite3")) as tracker:
+                    result = {
+                        "archetypes": list(CANDIDATE_TEAM_ARCHETYPES),
+                        "ranking": tracker.rank_teams(args.category),
+                    }
             elif args.command == "serve-status":
                 if not 0 <= args.port <= 65535:
                     raise ValueError("Invalid port.")
